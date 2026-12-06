@@ -695,6 +695,8 @@ reference/              The reference implementation, versioned
   v3/                   With the switches the tetris, Go and Warp chess work added, and exact speed-ups (all off by default)
   v4/                   With the switches the clean code, balance and cognitive chess v2 work added (all off by default)
   v5/                   With the switches the evidence campaign, zodiac, codecraft and cognitive chess v2 work added (all off by default)
+  v6/                   As of 2026-12-06: with the switches cognitive chess v3/v4, civilization v2, the maze v4, sprouts, creativity,
+                        blockbreaker and wateriolo added (all off by default; the list is below)
     molecules.py        The thought-molecule tournament
     sov_agent.py        The SOV agent
     force_world.py      The force world
@@ -713,9 +715,37 @@ domains/                Domain-specific worlds and ladders
   cleancode/            Clean code: programs as feed-forward graphs of wheels, values as unit forces (reference/v4)
   cognitivechess_v2/    Standard chess on Warp chess's mind; a play app with explanations, a league (reference/v4)
   structuralsimilarity/ Only the two modules Warp chess's mind borrows (forward.py, pair.py)
+  wateriolo/            Wateriolo: a pipe-tile game invented 2026-12-05; water coverage weighted by each tile's grain as territory;
+                        a play / step-through app; the hole variant (reference/v6)
+  shared/               newest_mind.py: the newest mind as one import (the chess v4 app's switches, mind_today.json)
 
 puzzle-pieces/          How external concepts map onto the running system
 ```
+
+## Switches (reference/v6)
+
+Every behaviour added since v1 is a `Params` switch, off by default, so each version's suite matches v1's (72 of 80, 2 pending).
+A domain turns on the switches the user decided on; `domains/shared/newest_mind.py` is the newest set as one import (the chess v4
+app's 102 non-default Params). The lists for v2 to v5 are in `reference/README.md`. Added in v6 (56):
+
+- **felt territory:** `held_contested_no_loss`, `felt_capture_gains`, `commit_by_territory`, `threat_funding`, `felt_robust`,
+  `felt_stake_raw`, `anti_own_targets`, `anti_held_levels`, `anti_reads_half`, `felt_znorm`, `territory_outcome`, `territory_acts_now`,
+  `world_gain_regions` (regions the world declares the mind's to gain, nobody's until had), `live_lost_slots`, `commit_felt`,
+  `yield_by_felt`, `held_bids`
+- **wants and plans:** `co_root_wants`, `relative_wants_met`, `plan_step_outcomes`, `plan_step_tries`, `bond_for_wants`, `far_ways`,
+  `trip_roots`, `plan_commit_named`, `relative_filing`, `reach_by_plan`, `heading_view`, `commit_answers_due`, `needs_claimable`
+- **the tool and the ask:** `setting_slots`, `ask_own_questions`, `ask_experiments` (an ask about an understanding question is an
+  experiment in the experiments' lane), `ask_binds_questions`, `ask_binds_slots`, `tool_leads_only`, `tool_lines_stand`
+- **the watch, predictions and the meta layer:** `loop_site_not_blocked`, `loops_when_free`, `conditions_nest`, `outcome_after_watch`,
+  `unseen_changes`, `stand_made_push`, `stand_answers_now`, `reach_effects` (a change out of the push's reach is another's),
+  `kind_counts`, `kind_pushes`, `shared_situations`
+- **exploration:** `unknown_in_view_confirms`, `unknowns_awake`, `slot_closed_confirms`, `pressed_unknowns`
+- **the SOV's store:** `affords_evidence`, `affords_ways`
+- **several minds:** `speech`
+- **temperament:** `conflict_mitigation` (the margin by which an ask yields to the board's stakes)
+
+A world may now also declare what it offers the mind to gain (`regions_to_gain`, `gain_effects`), which states count as held
+(`is_held_state`), and what a region weighs (`region_weight`); see `domains/wateriolo/world.py` for a small world with all three.
 
 ## Quick start
 
@@ -875,6 +905,23 @@ moves; a temperament league (`league.py`) and its watch window (`watch_league.py
 ```bash
 cd domains/cognitivechess_v2/chess_board && maturin build --release && pip install target/wheels/chess_board-*.whl && cd ..
 PYTHONHASHSEED=0 python -X utf8 play_mind.py
+```
+
+**Wateriolo** (2026-12-05): a game of pipe tiles on an 11 x 11 grid, each tile a 3 x 3 of sub-cells holding one pipe with an
+entrance and an exit on different sides, brick elsewhere; water presses on all four sides and fills every chain open to the outside; a
+move turns or flips a tile. The score is water coverage weighted by each tile's grain, 1.2 a sub-cell along it and 0.8 athwart, a
+meeting tile cell by cell. The mind's territory is each tile's pipe (0.8 a cell, held while filled) and its grain (0.4 a cell, held while
+the water runs along it), so the register's weights are the game's score; nothing is told. It fills snakes before straights, commits to
+sequences of up to three pushes that come, takes a loss to reverse a pinned grain and wins the pair, and in the hole variant (`--hole`:
+the centre empty, tiles shift into it, water crosses it where the pipes line up) slides a tile into the hole and turns it to join.
+Sequences held 5 of 5 seeds over the one-push build. A tkinter app plays or steps through the mind with the score kept and a Why panel per
+decision. Runs on `reference/v6`.
+
+```bash
+cd domains/wateriolo
+PYTHONHASHSEED=0 python -X utf8 play_mind.py --hole                        play, or step / run the mind
+PYTHONHASHSEED=0 python -X utf8 run.py --seed 0 --slices 400 --chain 3     the mind on a deal (arms: mind, random, noterritory, greedy)
+python -X utf8 check_world.py --slices 200 0                               the world's checks
 ```
 
 ## The paper

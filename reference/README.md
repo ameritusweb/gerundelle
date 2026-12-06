@@ -46,3 +46,22 @@
   - With every switch off, `v5`'s suite matches `v1`'s through `v4`'s (72/80, 2 pending; the same eight fail).
 
 Each version runs its own suite: `cd v1 && python -X utf8 test_molecules.py` (likewise in `v2` and `v3`), with `PYTHONHASHSEED=0`.
+
+- **`v6/`**: Gerundelle as of 2026-12-06, with what cognitive chess v3 / v4, civilization v2, the mystery maze v4, sov_capacity, sprouts,
+  creativity, blockbreaker and wateriolo added. The wateriolo domain runs on it (`domains/wateriolo/paths.py`, or set `GERUNDELLE`);
+  its mind is `domains/shared/newest_mind.py`'s snapshot of the chess v4 app's switches.
+  - **Switches**, every one off by default (each domain turns on its own), 56 since v5:
+    - felt territory: `held_contested_no_loss`, `felt_capture_gains`, `commit_by_territory`, `threat_funding`, `felt_robust`,
+      `felt_stake_raw`, `anti_own_targets`, `anti_held_levels`, `anti_reads_half`, `felt_znorm`, `territory_outcome`, `territory_acts_now`,
+      `world_gain_regions` (regions the world declares the mind's to gain), `live_lost_slots`, `commit_felt`, `yield_by_felt`, `held_bids`
+    - wants and plans: `co_root_wants`, `relative_wants_met`, `plan_step_outcomes`, `plan_step_tries`, `bond_for_wants`, `far_ways`,
+      `trip_roots`, `plan_commit_named`, `relative_filing`, `reach_by_plan`, `heading_view`, `commit_answers_due`, `needs_claimable`
+    - the tool and the ask: `setting_slots`, `ask_own_questions`, `ask_experiments`, `ask_binds_questions`, `ask_binds_slots`,
+      `tool_leads_only`, `tool_lines_stand`
+    - the watch, predictions and the meta layer: `loop_site_not_blocked`, `loops_when_free`, `conditions_nest`, `outcome_after_watch`,
+      `unseen_changes`, `stand_made_push`, `stand_answers_now`, `reach_effects`, `kind_counts`, `kind_pushes`, `shared_situations`
+    - exploration: `unknown_in_view_confirms`, `unknowns_awake`, `slot_closed_confirms`, `pressed_unknowns`
+    - the SOV's store: `affords_evidence`, `affords_ways`
+    - several minds: `speech`
+  - One temperament parameter: `conflict_mitigation` (the margin by which an ask yields to the board's stakes).
+  - `results.txt`: the suite on this code.
