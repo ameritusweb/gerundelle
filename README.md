@@ -968,6 +968,8 @@ exist as physical exhibits. The chapters name what the galleries showed.
 | Go | Territory as the opponent's dead opportunity forces | 7 of 7 games kept (seed 0); league, evolution |
 | Warp chess | The opponent's plans thwarted as territory, a search tool, dreams in play | +33 and +24 against random within 50 half-moves |
 | Chess v2 | Standard chess: the opponent's plans and its own pieces' safety as territory, losses felt before they are lived, forced mates | [Playable in the browser](https://gerundelle.com/chess/), every move explained |
+| Clean code | Programs as feed-forward graphs of wheels; tests, validity, lint and simplicity as territory | Rung 2: 72 of 135 problems settled (53%), against 17-33% without the force world |
+| Wateriolo | A pipe-tile game: water coverage weighted by each tile's grain as territory; sequences of pushes; the hole as a transporter | Sequences held 5 of 5 seeds; a loss taken to reverse a pinned grain and won back; the hole shifted and used; play / step-through app |
 
 ## The formal guarantees
 
