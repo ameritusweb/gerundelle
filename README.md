@@ -717,6 +717,8 @@ domains/                Domain-specific worlds and ladders
   structuralsimilarity/ Only the two modules Warp chess's mind borrows (forward.py, pair.py)
   wateriolo/            Wateriolo: a pipe-tile game invented 2026-12-05; water coverage weighted by each tile's grain as territory;
                         a play / step-through app; the hole variant (reference/v6)
+  sprouts/              Sprouts (Conway and Paterson): the rules' conditions alone as territory, the exact solver as the mind's tool,
+                        two minds against each other (reference/v6)
   shared/               newest_mind.py: the newest mind as one import (the chess v4 app's switches, mind_today.json)
 
 puzzle-pieces/          How external concepts map onto the running system
@@ -907,6 +909,20 @@ cd domains/cognitivechess_v2/chess_board && maturin build --release && pip insta
 PYTHONHASHSEED=0 python -X utf8 play_mind.py
 ```
 
+**Sprouts** (2026-12-05): Conway and Paterson's game, n = 3 spots to start (n = 4 the second rung). The world reads every doing (spots
+budding, branching, clinging, spent; regions open, settled, sealed, sheltering) and the opponent's plan to leave the mind without a move;
+pushes are named by their relative force structure, so the same structure anywhere is the same push. Territory is the rules' conditions
+alone: the win, owned from the start and contested while the game plays, and the opponent's plan, held, contested or lost. The exact
+solver (`game.Solver`, n <= 4) is the mind's tool, asked when the ask binds to the win's open slot, its answers leads to commit to; the
+mind decides when to ask and trusts by its record. Over five seeds at n = 3 the mind takes the winning move 0.74-0.81 of the time against
+random's 0.62-0.66, above random on share, games and games as second 5 of 5, the share rising within every run. Runs on `reference/v6`.
+
+```bash
+cd domains/sprouts
+PYTHONHASHSEED=0 python -u -X utf8 run.py --seed 0 --games 40 --n 3 --arm mind     the mind against a random mover
+PYTHONHASHSEED=0 python -u -X utf8 duel_run.py --seed 0 --games 20 --n 3           two minds against each other
+```
+
 **Wateriolo** (2026-12-05): a game of pipe tiles on an 11 x 11 grid, each tile a 3 x 3 of sub-cells holding one pipe with an
 entrance and an exit on different sides, brick elsewhere; water presses on all four sides and fills every chain open to the outside; a
 move turns or flips a tile. The score is water coverage weighted by each tile's grain, 1.2 a sub-cell along it and 0.8 athwart, a
@@ -969,6 +985,7 @@ exist as physical exhibits. The chapters name what the galleries showed.
 | Warp chess | The opponent's plans thwarted as territory, a search tool, dreams in play | +33 and +24 against random within 50 half-moves |
 | Chess v2 | Standard chess: the opponent's plans and its own pieces' safety as territory, losses felt before they are lived, forced mates | [Playable in the browser](https://gerundelle.com/chess/), every move explained |
 | Clean code | Programs as feed-forward graphs of wheels; tests, validity, lint and simplicity as territory | Rung 2: 72 of 135 problems settled (53%), against 17-33% without the force world |
+| Sprouts | The paper-and-pencil game: the win and the opponent's plan to leave the mind stuck as the only territory; the exact solver as a tool the mind asks | n = 3: the winning move taken 0.74-0.81 against random's 0.62-0.66, above random 5 of 5 seeds on share, games and games as second; 100% lived relations true |
 | Wateriolo | A pipe-tile game: water coverage weighted by each tile's grain as territory; sequences of pushes; the hole as a transporter | Sequences held 5 of 5 seeds; a loss taken to reverse a pinned grain and won back; the hole shifted and used; play / step-through app |
 
 ## The formal guarantees
