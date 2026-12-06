@@ -37,7 +37,11 @@ for c, i in invs.items():
     after = b0.copy()
     after.push(m)
     q = next((sq for sq in chess.SQUARES if after.piece_at(sq) == chess.Piece(chess.QUEEN, chess.WHITE)), None)
-    safe = q is None or not after.is_attacked_by(chess.BLACK, q) or after.is_attacked_by(chess.WHITE, q)
+    # saved: the world's own exchange reading on the board after the move (first a naive test of attackers, which missed Bb5's pin)
+    import plans
+    from rustboard import WarpBoard
+    rb = WarpBoard.from_fen(after.fen())
+    safe = q is None or w.effective_bearing(rb, q, True)[0] != "hanging"
     if safe:
         saving.append(i[0].split(" ", 1)[1])
 be2 = next((v for c, v in d.items() if "f1e2" in c), None)

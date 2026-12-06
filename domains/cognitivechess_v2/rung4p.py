@@ -58,6 +58,40 @@ class DreamingPlayer(Player):
         self.woken = dream.wake(self, invs) if self.mind.p.dreams else 0   # (--no-imagination: the register unread, 2026-11-16)
         if self.mind.p.dream_for_want:   # the dream tied to the want in hand (--dream-want, 2026-11-16)
             self.want_dreamt = 0 if want_dream_stopped(self, invs) else timed_want_dream(self, invs)
+        if getattr(self.world, "blame_read", False) and self.world.board.turn == (1 if self.world.me else 0):   # the board at each of
+            fa = self.__dict__.setdefault("_fen_at", {})                                                         # its decisions, for a
+            fa[self.mind.t] = self.world.board.to_fen()                                                          # blame's challenge
+            self.__dict__.setdefault("_where_at", {})[self.mind.t] = dict(self.world.where)   # (and where each piece stood)
+            if len(fa) > 600:
+                for k_ in sorted(fa)[:200]:
+                    del fa[k_]
+                    self._where_at.pop(k_, None)
+        if getattr(self.world, "passed_read", False):   # their hanging pieces it could take this slice (plansworld.capturable, 2026-11-21)
+            import plansworld
+            self._capturable = plansworld.capturable(self)
+            if self._capturable and plansworld.CAPTURE.replace(":", "_", 1) not in self.mind.territory.rows:
+                self.own_prediction(plansworld.CAPTURE, True)   # (owned from the first time one is on offer, as the win's potential is)
+        if self.mind.p.improvement_territory and self.mind.p.improvement_options:   # options the mind makes for its open ways
+            self.imagined_options = dream.imagine_options(self, invs)              # (Params.improvement_options, 2026-11-20)
+        if self.mind.p.challenge_assumptions:   # a loss taken as forced, challenged with the tool (Params.challenge_assumptions, POC)
+            import assume
+            assume.challenge_now(self, invs)
+        if getattr(self.mind.p, "open_mindedness", None) is not None:   # assumed safety, challenged by temperament (POC v2)
+            import assume
+            assume.lived_feedback(self)   # (first: what its last move lived, judged by the kinds it was assumed safe as; 2026-11-21)
+            assume.challenge_safety(self, invs)
+        if getattr(self.world, "adopt_read", False) and self.world.board.turn == (1 if self.world.me else 0):   # the opponent's plans that
+            import adopt                                                                                     # worked, adopted as its own,
+            adopt.observe(self)                                                                              # tentatively (adopt.py,
+            adopt.pursue(self, invs)                                                                         # the user, 2026-11-22)
+            adopt.judge(self)
+        if getattr(self.world, "lived_advice", False) and self.world.board.turn == (1 if self.world.me else 0):   # the structure advice,
+            import lived_advice                                                                               # learned from lived
+            lived_advice.observe(self)                                                                        # outcomes, split when
+            lived_advice.decide(self)                                                                         # conflated (2026-11-23)
+        if getattr(self.world, "persist_read", False) and self.world.board.turn == (1 if self.world.me else 0):   # what it takes for
+            import persist                                                                                     # granted: the ledger,
+            persist.observe(self)                                                                              # and its unknowns
         return inputs, invs
 
 
@@ -177,20 +211,26 @@ def load_run(path):
         world.board = WarpBoard.from_fen(world.board.to_fen())   # check_rustboard.py — but the Rust board carries the castling fix, so
         for key in ("game_positions", "last_game"):              # a resumed run continues on the fixed rules, not the saved engine's)
             world.__dict__[key] = [(WarpBoard.from_fen(b.to_fen()), wh, lab, mv) for b, wh, lab, mv in world.__dict__.get(key, [])]
+    world._plan_memo, world._plan_read = {}, {}
+    rewire(agent, world)
+    agent.__dict__.pop("dream_slices_game", None)   # (the per-game dream count starts afresh: a checkpoint saved by the code that counted
+    agent.__dict__.pop("dream_slices", None)        #  attempts held one, and the first game after resuming was stopped at its first real
+    return agent, world, box["black"], box["state"]   # dream, 2026-11-14)
+
+
+def rewire(agent, world):
+    """What pickling can't carry, made again on a loaded mind (load_run; branchmind's branches): the understanding's owner and kind, the
+    world's act as the agent wraps it, its in_their_shoes, the agent's dreamer."""
     und = agent.mind.understanding
     und.owner = lambda c: (c.split(":", 1)[1].rsplit("_", 1)[0] if "_push:" in c else und.owners.get(c))   # (as Understanding.__init__)
     und.kind = lambda c: "act" if c.split(":", 1)[0].endswith("_push") else "change"                         # (as SovAgent.__init__)
     und._role_kinds = False   # (the force predictions wrap kind again on their next tick)
-    world._plan_memo, world._plan_read = {}, {}
     if agent.mind.p.self_noticed:
         agent.noticing()
     if agent.mind.p.dreams:
         world.in_their_shoes = shoes.in_their_shoes(agent)
     if agent.mind.p.dream_when_stuck:
         agent.dreamer = dreamer
-    agent.__dict__.pop("dream_slices_game", None)   # (the per-game dream count starts afresh: a checkpoint saved by the code that counted
-    agent.__dict__.pop("dream_slices", None)        #  attempts held one, and the first game after resuming was stopped at its first real
-    return agent, world, box["black"], box["state"]   # dream, 2026-11-14)
 
 
 def build(seed, fen, dreams=False, half_moves=None, me=True):

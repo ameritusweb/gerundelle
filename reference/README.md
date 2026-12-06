@@ -48,7 +48,8 @@
 Each version runs its own suite: `cd v1 && python -X utf8 test_molecules.py` (likewise in `v2` and `v3`), with `PYTHONHASHSEED=0`.
 
 - **`v6/`**: Gerundelle as of 2026-12-06, with what cognitive chess v3 / v4, civilization v2, the mystery maze v4, sov_capacity, sprouts,
-  creativity, blockbreaker and wateriolo added. The wateriolo domain runs on it (`domains/wateriolo/paths.py`, or set `GERUNDELLE`);
+  creativity, blockbreaker and wateriolo added. The wateriolo, sprouts, cognitive chess v2 (today's code) and cognitive chess v4 domains
+  run on it (`domains/<name>/paths.py`, or set `GERUNDELLE`);
   its mind is `domains/shared/newest_mind.py`'s snapshot of the chess v4 app's switches.
   - **Switches**, every one off by default (each domain turns on its own), 56 since v5:
     - felt territory: `held_contested_no_loss`, `felt_capture_gains`, `commit_by_territory`, `threat_funding`, `felt_robust`,

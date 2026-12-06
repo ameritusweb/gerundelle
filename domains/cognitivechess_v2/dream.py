@@ -479,3 +479,90 @@ def wake(agent, invs):
                 if len(ex) < 4:
                     ex.append((sorted(phi), sorted(o for o, _ in rest)[:6]))
     return n
+
+
+OPTION_TRIALS = 6   # imagined plays a slice for improvement options (each a move and the reply in their shoes; a compute budget)
+
+
+def imagine_options(agent, invs):
+    """Params.improvement_options (the user, 2026-11-20: "the mind creates various 'options' that would improve the meta-territory"; "do
+    the real build"). For the mind's open ways (SovAgent._improve: a want held, a threatened region), lines are imagined on a copy of the
+    board, as dream_for_want plays them (the move, then the reply in their shoes): first recalled ones, the best way lived for an open way's
+    kind replayed from here (up to its first two moves, while they are on offer), then single moves its relations say bring an open want,
+    then other moves on offer, within OPTION_TRIALS plays. A line after which an open way would have ended well (the want held; the region
+    back in a state it was held in) is an option: -> {first move's id: [(the effect, slices until it lands, moves it takes)]}, read by
+    SovAgent.improvement_gains, which weighs it against the best known for the way's kind. Nothing is written to the mind (no told
+    relation, no lived one): the line is an option, not experience. One imagining per position (memo)."""
+    st = agent.__dict__.get("_improve")
+    if not st or not st["open"] or not invs:
+        return {}
+    world, und, terr = agent.world, agent.mind.understanding, agent.mind.territory
+    key = world.board.zobrist_hash()
+    memo = agent.__dict__.setdefault("_options_memo", {})
+    if key in memo:
+        return memo[key]
+    if len(memo) > 200:
+        memo.clear()
+    wants = [k[1] for k in st["open"] if k[0] == "want"]
+    threats = [k[1] for k in st["open"] if k[0] == "threat"]
+    lines = []   # each a list of push ids, first on offer now
+    for k_ in list(st["open"]):
+        kind = ("want_" if k_[0] == "want" else "threat_") + agent._kind(world, str(k_[1]))
+        chain = (st.get("best_chain") or {}).get(kind, (None, []))[1]
+        if chain and chain[0] in invs:
+            lines.append(chain[:2])
+    for c in invs:
+        if any(und.rel.get(c, {}).get(("causes", g), (0, 0, 0))[0] + und.rel.get(c, {}).get(("causes", g), (0, 0, 0))[1] > 0 for g in wants):
+            lines.append([c])
+    lines += [[c] for c in sorted(invs)]
+    seen, todo = set(), []
+    for ln in lines:
+        if tuple(ln) not in seen:
+            seen.add(tuple(ln))
+            todo.append(ln)
+    saved = (world.board, dict(world.where), dict(getattr(world, "captured_by", {})), world.__dict__.get("_imagined"))
+    board0, where0 = world.board, dict(world.where)
+    out, plays = {}, 0
+    world.__dict__["dreaming"] = True
+    try:
+        for ln in todo:
+            if plays + len(ln) > OPTION_TRIALS:
+                break
+            world.board, world.where = board0.copy(), dict(where0)
+            rehash(world.board)
+            world.__dict__.pop("_imagined", None)
+            ok = True
+            for c in ln:
+                inv = invs.get(c) if c == ln[0] else None
+                label = (inv[0] if inv else c.split("_push:", 1)[0])
+                piece = (inv[1] if inv else c.split("_push:", 1)[1].rsplit("_", 1)[0])
+                move = next((m for m in world.board.legal_moves if world.label(m) == label), None)
+                if move is None or world.where.get(piece) != move.from_square:
+                    ok = False
+                    break
+                world.play(move)
+                plays += 1
+                reply = world.in_their_shoes(world) if getattr(world, "in_their_shoes", None) else None
+                if reply is not None:
+                    world.play(reply)
+            if not ok:
+                continue
+            after = world.read()
+            facts = {f"{o}_{s_}" for o, s_ in after.items()}
+            m = len(ln)
+            for g in wants:
+                if agent.held(g, facts):
+                    out.setdefault(ln[0], []).append((g, 2 * m, m))
+            for r in threats:
+                s_ = after.get(r)
+                if s_ is not None and f"{r}_{s_}" in (terr.rows.get(r, {}).get("held_states") or ()):
+                    out.setdefault(ln[0], []).append((f"{r}_{s_}", 2 * m, m))
+    finally:
+        world.board, world.where = saved[0], saved[1]
+        if hasattr(world, "captured_by"):
+            world.captured_by = saved[2]
+        world.__dict__["_imagined"] = saved[3] or {}
+        world.__dict__["dreaming"] = False
+    memo[key] = out
+    st.setdefault("options_made", []).append((agent.mind.t, len(todo), plays, len(out)))
+    return out

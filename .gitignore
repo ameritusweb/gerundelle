@@ -1,3 +1,10 @@
 __pycache__/
 *.pyc
 .pytest_cache/
+target/
+domains/cognitivechess_v2/traces/
+domains/cognitivechess_v4/core/kernel_build*/
+domains/cognitivechess_v4/core/wheels*/
+domains/cognitivechess_v4/board/kernel/
+*.jsonl
+*.stdout

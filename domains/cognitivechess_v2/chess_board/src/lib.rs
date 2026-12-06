@@ -8,6 +8,9 @@
 //! include taking that king, so a plan search reads "your king taken" as a gain, and checkmate as a king gain that can't be thwarted.
 //! A board missing either king has no moves (the game is over): a line in a plan search stops there.
 
+// (pyo3 0.22's #[pymethods] expansion converts each method's PyErr into itself: clippy's useless_conversion, a false positive)
+#![cfg_attr(feature = "python", allow(clippy::useless_conversion))]
+
 #[cfg(feature = "python")]
 use pyo3::exceptions::PyValueError;
 #[cfg(feature = "python")]
@@ -15,6 +18,13 @@ use pyo3::prelude::*;
 use std::collections::{HashMap, HashSet};
 #[cfg(feature = "wasm")]
 use wasm_bindgen::prelude::*;
+
+// (mate and plans: in both builds since gerunds.rs reads them, 2026-12-04; they use no pyo3. Backups *.before_gerunds)
+mod mate;
+mod plans;
+mod readings;
+mod gerunds;   // (the binding tournament's gerund readings in bitsets, 2026-12-04: a pure addition; backup lib.rs.before_gerunds)
+mod felt;      // (the register's felt valuation of a leaf, 2026-12-05: a pure addition; backup lib.rs.before_felt)
 
 const PAWN: u8 = 1;
 const KNIGHT: u8 = 2;
@@ -65,7 +75,7 @@ fn zobrist() -> &'static Zobrist {
     use std::sync::OnceLock;
     static Z: OnceLock<Zobrist> = OnceLock::new();
     Z.get_or_init(|| {
-        let mut s = 0x5EED_C4E5_5u64;
+        let mut s = 0x0005_EEDC_4E55_u64;   // (0x5EED_C4E5_5, its digits grouped by four: the same seed)
         let mut piece = [[0u64; 64]; 12];
         for p in piece.iter_mut() {
             for q in p.iter_mut() {
@@ -85,6 +95,61 @@ fn zobrist() -> &'static Zobrist {
     })
 }
 
+/// The attack tables: a knight's or king's squares from each square; the squares a pawn of each colour attacks a square from; the
+/// rays in the eight directions (N E NE NW, increasing index; S W SW SE, decreasing).
+struct Tables {
+    knight: [u64; 64],
+    king: [u64; 64],
+    pawn_from: [[u64; 64]; 2], // [colour as usize][sq]: where a pawn of that colour stands to attack sq
+    rays: [[u64; 64]; 8],
+}
+
+const DIRS: [(i8, i8); 8] = [(0, 1), (1, 0), (1, 1), (-1, 1), (0, -1), (-1, 0), (-1, -1), (1, -1)];
+
+fn tables() -> &'static Tables {
+    use std::sync::OnceLock;
+    static T: OnceLock<Tables> = OnceLock::new();
+    T.get_or_init(|| {
+        let mut t = Tables { knight: [0; 64], king: [0; 64], pawn_from: [[0; 64]; 2], rays: [[0; 64]; 8] };
+        for sq in 0..64 {
+            let (f, r) = (file(sq), rank(sq));
+            for &(df, dr) in KNIGHT_D.iter() {
+                if let Some(s) = at(f + df, r + dr) {
+                    t.knight[sq] |= 1 << s;
+                }
+            }
+            for &(df, dr) in KING_D.iter() {
+                if let Some(s) = at(f + df, r + dr) {
+                    t.king[sq] |= 1 << s;
+                }
+            }
+            for c in [false, true] {   // a pawn of c attacking sq stands one rank behind it (attacked_by's pr)
+                let pr = if c { r - 1 } else { r + 1 };
+                for df in [-1i8, 1] {
+                    if let Some(s) = at(f + df, pr) {
+                        t.pawn_from[c as usize][sq] |= 1 << s;
+                    }
+                }
+            }
+            for (d, &(df, dr)) in DIRS.iter().enumerate() {
+                let (mut x, mut y) = (f + df, r + dr);
+                while let Some(s) = at(x, y) {
+                    t.rays[d][sq] |= 1 << s;
+                    x += df;
+                    y += dr;
+                }
+            }
+        }
+        t
+    })
+}
+
+/// a piece's bitboard index: the zobrist table's (kind - 1, black + 6)
+#[inline]
+fn bb_ix(p: u8, colour: bool) -> usize {
+    (p as usize - 1) + if colour { 0 } else { 6 }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 struct Mv {
     from: u8,
@@ -102,11 +167,50 @@ struct Inner {
     halfmove: u16,
     fullmove: u16,
     hash: u64,
+    bb: [u64; 12],  // per piece kind and colour (bb_ix), kept with the arrays
+    occ: [u64; 2],  // per colour (colour as usize)
 }
 
 impl Inner {
     fn empty() -> Self {
-        Inner { pieces: [0; 64], colors: [false; 64], turn: true, castling: 0, ep: -1, halfmove: 0, fullmove: 1, hash: 0 }
+        Inner { pieces: [0; 64], colors: [false; 64], turn: true, castling: 0, ep: -1, halfmove: 0, fullmove: 1, hash: 0, bb: [0; 12], occ: [0; 2] }
+    }
+
+    /// the bitboards read again from the arrays (after a write the arrays had alone: a FEN, a square set outright)
+    fn sync(&mut self) {
+        self.bb = [0; 12];
+        self.occ = [0; 2];
+        for sq in 0..64 {
+            let p = self.pieces[sq];
+            if p != 0 {
+                self.bb[bb_ix(p, self.colors[sq])] |= 1 << sq;
+                self.occ[self.colors[sq] as usize] |= 1 << sq;
+            }
+        }
+    }
+
+    /// the piece on sq taken off: arrays, bitboards and hash
+    #[inline]
+    fn lift(&mut self, sq: usize) {
+        let p = self.pieces[sq];
+        if p != 0 {
+            let c = self.colors[sq];
+            self.bb[bb_ix(p, c)] &= !(1 << sq);
+            self.occ[c as usize] &= !(1 << sq);
+            self.hash ^= zobrist().piece[bb_ix(p, c)][sq];
+        }
+        self.pieces[sq] = 0;
+        self.colors[sq] = false;
+    }
+
+    /// a piece put on an empty sq: arrays, bitboards and hash
+    #[inline]
+    fn place(&mut self, sq: usize, p: u8, c: bool) {
+        self.pieces[sq] = p;
+        self.colors[sq] = c;
+        self.bb[bb_ix(p, c)] |= 1 << sq;
+        self.occ[c as usize] |= 1 << sq;
+        self.hash ^= zobrist().piece[bb_ix(p, c)][sq];
     }
 
     fn compute_hash(&self) -> u64 {
@@ -134,7 +238,8 @@ impl Inner {
     }
 
     fn king_sq(&self, colour: bool) -> Option<usize> {
-        (0..64).find(|&sq| self.pieces[sq] == KING && self.colors[sq] == colour)
+        let k = self.bb[bb_ix(KING, colour)];
+        if k == 0 { None } else { Some(k.trailing_zeros() as usize) }   // (the lowest: the square (0..64).find gives)
     }
 
     fn mine(&self, sq: usize, colour: bool) -> bool {
@@ -145,45 +250,27 @@ impl Inner {
         self.pieces[sq] != 0 && self.colors[sq] != colour
     }
 
-    /// Whether `sq` is attacked by a piece of `by` (pseudo-legal: pins don't matter, as in chess's check rule).
+    /// Whether `sq` is attacked by a piece of `by` (pseudo-legal: pins don't matter, as in chess's check rule): the knights, king
+    /// and pawns by table, the sliders by each ray's first piece.
     fn attacked_by(&self, sq: usize, by: bool) -> bool {
-        let (f, r) = (file(sq), rank(sq));
-        for &(df, dr) in KNIGHT_D.iter() {
-            if let Some(s) = at(f + df, r + dr) {
-                if self.pieces[s] == KNIGHT && self.colors[s] == by {
-                    return true;
-                }
-            }
+        let t = tables();
+        let bb = &self.bb;
+        if t.knight[sq] & bb[bb_ix(KNIGHT, by)] != 0 || t.king[sq] & bb[bb_ix(KING, by)] != 0
+            || t.pawn_from[by as usize][sq] & bb[bb_ix(PAWN, by)] != 0
+        {
+            return true;
         }
-        for &(df, dr) in KING_D.iter() {
-            if let Some(s) = at(f + df, r + dr) {
-                if self.pieces[s] == KING && self.colors[s] == by {
-                    return true;
-                }
+        let occ = self.occ[0] | self.occ[1];
+        let (orth, diag) = (bb[bb_ix(ROOK, by)] | bb[bb_ix(QUEEN, by)], bb[bb_ix(BISHOP, by)] | bb[bb_ix(QUEEN, by)]);
+        for (d, ray) in t.rays.iter().enumerate() {
+            let hit = ray[sq] & occ;
+            if hit == 0 {
+                continue;
             }
-        }
-        let pr = if by { r - 1 } else { r + 1 };   // a pawn of `by` attacking sq stands one rank behind it
-        for df in [-1i8, 1] {
-            if let Some(s) = at(f + df, pr) {
-                if self.pieces[s] == PAWN && self.colors[s] == by {
-                    return true;
-                }
-            }
-        }
-        for (dirs, a, b) in [(&ROOK_D, ROOK, QUEEN), (&BISHOP_D, BISHOP, QUEEN)] {
-            for &(df, dr) in dirs.iter() {
-                let (mut x, mut y) = (f + df, r + dr);
-                while let Some(s) = at(x, y) {
-                    let p = self.pieces[s];
-                    if p != 0 {
-                        if self.colors[s] == by && (p == a || p == b) {
-                            return true;
-                        }
-                        break;
-                    }
-                    x += df;
-                    y += dr;
-                }
+            let first = if d < 4 { hit.trailing_zeros() } else { 63 - hit.leading_zeros() };
+            let sliders = if d % 4 == 0 || d % 4 == 1 { orth } else { diag };
+            if sliders & (1 << first) != 0 {
+                return true;
             }
         }
         false
@@ -313,29 +400,35 @@ impl Inner {
             .collect()
     }
 
-    /// A move made (no legality check), the clocks, rights, en passant square, turn and hash updated.
+    /// A move made (no legality check), the clocks, rights, en passant square, turn and hash updated (the hash kept as it goes: the
+    /// squares lifted and placed, then the castling, en passant and turn keys swapped — compute_hash's sum, unchanged).
     fn apply(&mut self, m: Mv) {
+        let z = zobrist();
         let (from, to) = (m.from as usize, m.to as usize);
         let p = self.pieces[from];
         let c = self.colors[from];
         let mut capture = self.pieces[to] != 0;
         if p == PAWN && to as i16 == self.ep && self.pieces[to] == 0 && file(from) != file(to) {
-            let behind = if c { to - 8 } else { to + 8 };
-            self.pieces[behind] = 0;
-            self.colors[behind] = false;
+            self.lift(if c { to - 8 } else { to + 8 });
             capture = true;
         }
-        self.pieces[to] = if m.promo != 0 { m.promo } else { p };
-        self.colors[to] = c;
-        self.pieces[from] = 0;
-        self.colors[from] = false;
+        self.lift(to);
+        self.lift(from);
+        if p != 0 {
+            self.place(to, if m.promo != 0 { m.promo } else { p }, c);
+        } else if m.promo != 0 {
+            self.place(to, m.promo, c);
+        }
         if p == KING && (file(from) - file(to)).abs() == 2 {
             let (rf, rt) = if file(to) == 6 { (to + 1, to - 1) } else { (to - 2, to + 1) };
-            self.pieces[rt] = self.pieces[rf];
-            self.colors[rt] = self.colors[rf];
-            self.pieces[rf] = 0;
-            self.colors[rf] = false;
+            let (rp, rc) = (self.pieces[rf], self.colors[rf]);   // (the rook to rt; rt left empty if rf was)
+            self.lift(rt);
+            self.lift(rf);
+            if rp != 0 {
+                self.place(rt, rp, rc);
+            }
         }
+        let (castling0, ep0) = (self.castling, self.ep);
         for sq in [from, to] {
             match sq {
                 4 => self.castling &= !(WK | WQ),
@@ -353,7 +446,14 @@ impl Inner {
             self.fullmove += 1;
         }
         self.turn = !self.turn;
-        self.rehash();
+        self.hash ^= z.castling[(castling0 & 15) as usize] ^ z.castling[(self.castling & 15) as usize] ^ z.turn;
+        if ep0 >= 0 {
+            self.hash ^= z.ep[(ep0 & 7) as usize];
+        }
+        if self.ep >= 0 {
+            self.hash ^= z.ep[(self.ep & 7) as usize];
+        }
+        debug_assert_eq!(self.hash, self.compute_hash());
     }
 
     fn game_over(&self) -> bool {
@@ -403,6 +503,90 @@ impl Inner {
             out.entry(m.to).or_default().insert(m.from);
         }
         out
+    }
+
+    /// The pressure on one square as press_map reads it (the same moves, the same exclusions), counted for both sides: whether `them`
+    /// press `sq` with more pieces than `me` (plans.leads; `no_king`: their king's pressure doesn't count, plans.KING_NO_SQUARE). Both
+    /// sides' kings needed, as press_map's need_kings: with one missing neither side presses anything. (2026-11-24: plans.leads built
+    /// both whole maps and converted them to Python to read one square, 60,000 times a decision)
+    fn leads_on(&self, sq: u8, them: bool, me: bool, no_king: bool) -> bool {
+        if self.king_sq(true).is_none() || self.king_sq(false).is_none() {
+            return false;
+        }
+        self.pressers_on(sq as usize, them, no_king) > self.pressers_on(sq as usize, me, false)
+    }
+
+    /// How many pieces of `colour` press `sq` as press_map counts them (its moves with the turn set to it and no en passant square,
+    /// landing on sq; a pawn's push and castling excluded), found from the square outward and each move checked for legality, so
+    /// no move list is built (2026-11-25, the user: "finish the Rust port"; the whole-board version gave no speedup).
+    fn pressers_on(&self, sq: usize, colour: bool, skip_king: bool) -> usize {
+        self.pressers_from(sq, colour, skip_king).count_ones() as usize
+    }
+
+    /// the squares the pressers_on moves come from, as a bitboard (bt, 2026-12-05: enabled's takers of one square without a move list)
+    fn pressers_from(&self, sq: usize, colour: bool, skip_king: bool) -> u64 {
+        if self.mine(sq, colour) {
+            return 0;   // (no move of its own lands on its own piece)
+        }
+        let (f, r) = (file(sq), rank(sq));
+        let mut froms: Vec<usize> = Vec::with_capacity(8);
+        for &(df, dr) in KNIGHT_D.iter() {
+            if let Some(s) = at(f + df, r + dr) {
+                if self.pieces[s] == KNIGHT && self.colors[s] == colour {
+                    froms.push(s);
+                }
+            }
+        }
+        if !skip_king {
+            for &(df, dr) in KING_D.iter() {
+                if let Some(s) = at(f + df, r + dr) {
+                    if self.pieces[s] == KING && self.colors[s] == colour {
+                        froms.push(s);
+                    }
+                }
+            }
+        }
+        if self.theirs(sq, colour) {   // (a pawn presses only by capturing: with no en passant square, an enemy piece on sq)
+            let pr = if colour { r - 1 } else { r + 1 };
+            for df in [-1i8, 1] {
+                if let Some(s) = at(f + df, pr) {
+                    if self.pieces[s] == PAWN && self.colors[s] == colour {
+                        froms.push(s);
+                    }
+                }
+            }
+        }
+        for (dirs, a, b) in [(&ROOK_D, ROOK, QUEEN), (&BISHOP_D, BISHOP, QUEEN)] {
+            for &(df, dr) in dirs.iter() {
+                let (mut x, mut y) = (f + df, r + dr);
+                while let Some(s) = at(x, y) {
+                    let p = self.pieces[s];
+                    if p != 0 {
+                        if self.colors[s] == colour && (p == a || p == b) {
+                            froms.push(s);
+                        }
+                        break;
+                    }
+                    x += df;
+                    y += dr;
+                }
+            }
+        }
+        let mut t = self.clone();
+        t.turn = colour;
+        t.ep = -1;
+        froms
+            .into_iter()
+            .filter(|&from| {
+                let mut b = t.clone();
+                let promo = if self.pieces[from] == PAWN && (rank(sq) == 7 || rank(sq) == 0) { QUEEN } else { 0 };
+                b.apply(Mv { from: from as u8, to: sq as u8, promo });
+                match b.king_sq(colour) {
+                    Some(k) => !b.attacked_by(k, !colour),
+                    None => false,
+                }
+            })
+            .fold(0u64, |a, from| a | (1u64 << from))
     }
 
     fn to_fen(&self) -> String {
@@ -507,10 +691,15 @@ impl Inner {
         }
         b.halfmove = parts.get(4).and_then(|x| x.parse().ok()).unwrap_or(0);
         b.fullmove = parts.get(5).and_then(|x| x.parse().ok()).unwrap_or(1);
+        b.sync();
         b.rehash();
         Ok(b)
     }
 }
+
+/// ChessBoard.gains' answer: (kind, square) pairs, (square, loss) pairs
+#[cfg(feature = "python")]
+type PyGains = (Vec<(&'static str, u8)>, Vec<(u8, (i64, i64))>);
 
 #[cfg(feature = "python")]
 #[pyclass]
@@ -601,6 +790,7 @@ impl ChessBoard {
         let s = sq as usize;
         self.inner.pieces[s] = piece_type;
         self.inner.colors[s] = piece_type != 0 && color;
+        self.inner.sync();
         self.inner.rehash();
     }
 
@@ -617,6 +807,18 @@ impl ChessBoard {
     #[pyo3(signature = (colour, need_kings=true))]
     fn press_map(&self, colour: bool, need_kings: bool) -> HashMap<u8, HashSet<u8>> {
         self.inner.press_map(colour, need_kings)
+    }
+
+    /// plans.leads on one square: whether `them` press `sq` with more pieces than `me` (no_king: their king not counted).
+    #[pyo3(signature = (sq, them, me, no_king=false))]
+    fn leads_on(&self, sq: u8, them: bool, me: bool, no_king: bool) -> bool {
+        self.inner.leads_on(sq, them, me, no_king)
+    }
+
+    /// The squares `colour`'s pieces stand on (plans.pieces_of; 2026-11-25: its Python loop over the 64 squares was 11% of a decision,
+    /// each fresh board fetching its whole arrays first).
+    fn squares_of(&self, colour: bool) -> HashSet<u8> {
+        (0..64u8).filter(|&sq| self.inner.pieces[sq as usize] != 0 && self.inner.colors[sq as usize] == colour).collect()
     }
 
     /// Every square some move of `me`'s (turn set to me) would leave pressed by me, as press_map reads it after the move.
@@ -666,12 +868,103 @@ impl ChessBoard {
     fn __repr__(&self) -> String {
         format!("ChessBoard({})", self.inner.to_fen())
     }
+
+    /// plans.mate_first on this board (the tool's AND-OR search, rung W): ((from, to, promotion or 0), in how many of me's moves), or
+    /// None if no forced mate within n
+    fn mate_first(&self, me: bool, n: u32) -> Option<((u8, u8, u8), u32)> {
+        mate::with_table(|t| self.inner.mate_first(me, n, t)).map(|(m, k)| ((m.from, m.to, m.promo), k))
+    }
+
+    /// gameworld.searched_mate's search, this board the opponent to move: a forced mate after every reply, within n more of me's
+    /// moves -> in how many of me's moves counting the one just made, or None
+    fn mate_after_every_reply(&self, me: bool, n: u32) -> Option<u32> {
+        mate::with_table(|t| self.inner.mate_after_every_reply(me, n, t))
+    }
+
+    /// plans.gains(before, self, them, me, memo) under plans.py's switches (packed: plans::Flags::from_bits) -> (the gains as
+    /// (kind, square) in the order plans.py adds them, the (square, loss) pairs it writes to its memo as ("line_loss", square))
+    fn gains(&self, before: &ChessBoard, them: bool, me: bool, switches: u32, enable_depth: u32) -> PyGains {
+        let (g, l) = plans::gains(&self.inner, &before.inner, them, me, switches, enable_depth);
+        (g.into_iter().map(|(k, s)| (k.name(), s as u8)).collect(), l.into_iter().map(|(s, x)| (s as u8, x)).collect())
+    }
+
+    /// gerunds::read: this position's gerund bitsets for the seat `me` (gerunds.rs's layout; ctx: gerunds::unpack's, the
+    /// switches and what the world remembers of the game)
+    fn gerund_bits(&self, me: bool, ctx: Vec<u64>) -> Vec<u64> {
+        gerunds::read(&self.inner, me, &ctx).to_vec()
+    }
+
+    /// gerunds::shown: this position's reading region by region for the seat `me`, "name=doing" lines
+    fn shown(&self, me: bool, ctx: Vec<u64>) -> String {
+        gerunds::shown(&self.inner, me, &ctx)
+    }
+
+    /// gerunds::move_shown: every legal move's leaf read region by region (the seat: the side to move)
+    fn move_shown(&self, ctx: Vec<u64>) -> String {
+        gerunds::move_shown(&self.inner, &ctx)
+    }
+
+    /// gerunds::move_gerunds: per legal move, the move, the position after it read, and every reply read and OR-ed (the seat: the side
+    /// to move)
+    fn move_gerunds(&self, ctx: Vec<u64>) -> Vec<u64> {
+        gerunds::move_gerunds(&self.inner, &ctx)
+    }
+}
+
+/// gameworld.searched_mate's search over many boards at once (cognitivechess_v3, R7: the world's readings made first, in parallel): each
+/// board's answer as mate_after_every_reply gives it, the boards split over `threads` threads with the GIL let go, each thread its own
+/// table (an answer depends only on its position: a table only keeps what was found)
+#[cfg(feature = "python")]
+#[pyfunction]
+fn mate_after_every_reply_many(py: Python<'_>, boards: Vec<PyRef<'_, ChessBoard>>, me: bool, n: u32, threads: usize) -> Vec<Option<u32>> {
+    let inners: Vec<Inner> = boards.iter().map(|b| b.inner.clone()).collect();
+    py.allow_threads(|| {
+        let k = threads.max(1).min(inners.len().max(1));
+        let chunk = inners.len().div_ceil(k).max(1);
+        std::thread::scope(|sc| {
+            let hs: Vec<_> = inners.chunks(chunk).map(|part| sc.spawn(move || {
+                let mut t = mate::Table::new();
+                part.iter().map(|b| b.mate_after_every_reply(me, n, &mut t)).collect::<Vec<_>>()
+            })).collect();
+            hs.into_iter().flat_map(|h| h.join().expect("a search thread")).collect()
+        })
+    })
+}
+
+#[cfg(feature = "python")]
+/// the crate's memo caches let go (plans', gerunds', the mate table; each thread-local, this thread's): a reader of many positions
+/// (corpus_read.py) calls it after each, else they grow to gigabytes a process (2026-12-04)
+#[cfg(feature = "python")]
+#[pyfunction]
+fn clear_memos() {
+    plans::clear_memo();
+    gerunds::clear_memo();
+    mate::clear_table();
+}
+
+/// gerunds.rs's profiling buckets: on, then report [(name, calls, nanoseconds)] (bt, 2026-12-05)
+#[cfg(feature = "python")]
+#[pyfunction]
+fn profile_on(on: bool) {
+    gerunds::profile_on(on);
+}
+
+#[cfg(feature = "python")]
+#[pyfunction]
+fn profile_report() -> Vec<(String, u64, u64)> {
+    gerunds::profile_report()
 }
 
 #[cfg(feature = "python")]
 #[pymodule]
 fn chess_board(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_function(wrap_pyfunction!(profile_on, m)?)?;
+    m.add_function(wrap_pyfunction!(profile_report, m)?)?;
     m.add_class::<ChessBoard>()?;
+    m.add_class::<felt::Felt>()?;
+    m.add_function(wrap_pyfunction!(clear_memos, m)?)?;
+    m.add_function(wrap_pyfunction!(mate_after_every_reply_many, m)?)?;
+    m.add_function(wrap_pyfunction!(readings::shown_key, m)?)?;
     Ok(())
 }
 
@@ -749,6 +1042,7 @@ impl WasmBoard {
         let s = sq as usize;
         self.inner.pieces[s] = piece_type;
         self.inner.colors[s] = piece_type != 0 && color;
+        self.inner.sync();
         self.inner.rehash();
     }
 
@@ -814,5 +1108,56 @@ impl WasmBoard {
 
     pub fn result(&self) -> String {
         self.inner.result()
+    }
+
+    /// mate_first, as the pyo3 class's, flat: [from, to, promo, n], or empty for None (world_core's "mate" part in the browser)
+    pub fn mate_first(&self, me: bool, n: u32) -> Vec<u32> {
+        match mate::with_table(|t| self.inner.mate_first(me, n, t)) {
+            Some((m, k)) => vec![m.from as u32, m.to as u32, m.promo as u32, k],
+            None => vec![],
+        }
+    }
+
+    /// mate_after_every_reply, as the pyo3 class's: -1 for None
+    pub fn mate_after_every_reply(&self, me: bool, n: u32) -> i32 {
+        mate::with_table(|t| self.inner.mate_after_every_reply(me, n, t)).map_or(-1, |k| k as i32)
+    }
+
+    /// gains, as the pyo3 class's, flat (BigInt64Array): [number of gains, (kind index in plans::Kind's order, square)..., number of
+    /// losses, (square, loss .0, loss .1)...]
+    pub fn gains(&self, before: &WasmBoard, them: bool, me: bool, switches: u32, enable_depth: u32) -> Vec<i64> {
+        let (g, l) = plans::gains(&self.inner, &before.inner, them, me, switches, enable_depth);
+        let mut out = vec![g.len() as i64];
+        for (k, s) in g {
+            out.push(k as i64);
+            out.push(s as i64);
+        }
+        out.push(l.len() as i64);
+        for (s, (a, b)) in l {
+            out.push(s as i64);
+            out.push(a);
+            out.push(b);
+        }
+        out
+    }
+
+    /// gerunds::read, as the pyo3 class's gerund_bits (a u64 array: BigUint64Array in JS)
+    pub fn gerund_bits(&self, me: bool, ctx: Vec<u64>) -> Vec<u64> {
+        gerunds::read(&self.inner, me, &ctx).to_vec()
+    }
+
+    /// gerunds::shown, as the pyo3 class's
+    pub fn shown(&self, me: bool, ctx: Vec<u64>) -> String {
+        gerunds::shown(&self.inner, me, &ctx)
+    }
+
+    /// gerunds::move_shown, as the pyo3 class's
+    pub fn move_shown(&self, ctx: Vec<u64>) -> String {
+        gerunds::move_shown(&self.inner, &ctx)
+    }
+
+    /// gerunds::move_gerunds, as the pyo3 class's
+    pub fn move_gerunds(&self, ctx: Vec<u64>) -> Vec<u64> {
+        gerunds::move_gerunds(&self.inner, &ctx)
     }
 }

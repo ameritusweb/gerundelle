@@ -713,7 +713,9 @@ domains/                Domain-specific worlds and ladders
   go/                   7x7 Go: territory as the opponent's dead opportunity forces; a league (reference/v3)
   warpchess/            Warp chess: the opponent's plans thwarted as territory, a search tool, dreams in play (reference/v3)
   cleancode/            Clean code: programs as feed-forward graphs of wheels, values as unit forces (reference/v4)
-  cognitivechess_v2/    Standard chess on Warp chess's mind; a play app with explanations, a league (reference/v4)
+  cognitivechess_v2/    Standard chess on Warp chess's mind; a play app with explanations, a league; today's code (reference/v6)
+  cognitivechess_v4/    The site's chess mind with its tick in Rust (core/mind_tick), v4's board, territory assumptions,
+                        confliction, a step-through debugger with a territory and gerund editor, the play app (reference/v6)
   structuralsimilarity/ Only the two modules Warp chess's mind borrows (forward.py, pair.py)
   wateriolo/            Wateriolo: a pipe-tile game invented 2026-12-05; water coverage weighted by each tile's grain as territory;
                         a play / step-through app; the hole variant (reference/v6)
@@ -901,12 +903,26 @@ territory is the opponent's plans thwarted, its own pieces' bearings (a piece le
 holds up and what it can reach), the rules' win condition, and every distinct forced mate it reaches (Stockfish reads them after a
 capture, check or promotion). A play app (`play_mind.py`) lets you play a fresh mind and shows a readable explanation of each of its
 moves; a temperament league (`league.py`) and its watch window (`watch_league.py`). The board is a Rust crate
-(`domains/cognitivechess_v2/chess_board/`), built once as a Python module. Stockfish: set `STOCKFISH`, or have it on PATH. Runs on
-`reference/v4`.
+(`domains/cognitivechess_v2/chess_board/`), built once as a Python module. Stockfish: set `STOCKFISH`, or have it on PATH. Today's code,
+on `reference/v6` (the Leela and Rebel arms need `LC0_DIR`, `LC0_NETS_DIR` and `REBEL` set; everything else runs without them).
 
 ```bash
-cd domains/cognitivechess_v2/chess_board && maturin build --release && pip install target/wheels/chess_board-*.whl && cd ..
+cd domains/cognitivechess_v2/chess_board && maturin build --release && pip install --target ../traces/rust_w target/wheels/chess_board-*.whl && cd ..
 PYTHONHASHSEED=0 python -X utf8 play_mind.py
+```
+
+**Chess v4** (cognitive chess v4): the mind people play on the site, on today's code, with the whole Gerundelle tick in Rust
+(`core/mind_tick`, each rung checked identical to the Python mind slice by slice, 2.8x faster), and the instruments built around it:
+territory assumptions (what the mind counts as territory as SOV molecules, challenged through Stockfish as a tool, the mind deciding when
+to ask), confliction (pairs of kinds in conflict over the push in play as subjects of the meta layer), a step-through debugger that pauses
+at every bid change with a territory and gerund editor (a territory composed from the world's primitives and given to the world, never
+told), and a play app on the core with a blunder check for the person. Three crates to build (`domains/cognitivechess_v4/README.md`);
+Stockfish set as above. Runs on `reference/v6` with `domains/cognitivechess_v2` as today's chess code.
+
+```bash
+cd domains/cognitivechess_v4/core/mind_tick && maturin build --release && pip install --target ../kernel_build_ta target/wheels/mind_tick-*.whl && cd ../..
+PYTHONHASHSEED=0 python -X utf8 r0.py --code today --seed 7 --thinks 20 --out r0_today.jsonl    the mind played deterministically, digested
+PYTHONHASHSEED=0 python -X utf8 play_core.py                                                     play it on the core
 ```
 
 **Sprouts** (2026-12-05): Conway and Paterson's game, n = 3 spots to start (n = 4 the second rung). The world reads every doing (spots
@@ -985,6 +1001,7 @@ exist as physical exhibits. The chapters name what the galleries showed.
 | Warp chess | The opponent's plans thwarted as territory, a search tool, dreams in play | +33 and +24 against random within 50 half-moves |
 | Chess v2 | Standard chess: the opponent's plans and its own pieces' safety as territory, losses felt before they are lived, forced mates | [Playable in the browser](https://gerundelle.com/chess/), every move explained |
 | Clean code | Programs as feed-forward graphs of wheels; tests, validity, lint and simplicity as territory | Rung 2: 72 of 135 problems settled (53%), against 17-33% without the force world |
+| Chess v4 | The site's mind on today's code with its tick in Rust; what counts as territory as assumptions the mind challenges through a tool; pairs of kinds in conflict; a debugger that steps every bid change | The Rust core identical to the Python mind slice by slice; 2.8x faster; the play app on the core; the world-level counterfactual verdict 76% against Stockfish (base rate 72%) |
 | Sprouts | The paper-and-pencil game: the win and the opponent's plan to leave the mind stuck as the only territory; the exact solver as a tool the mind asks | n = 3: the winning move taken 0.74-0.81 against random's 0.62-0.66, above random 5 of 5 seeds on share, games and games as second; 100% lived relations true |
 | Wateriolo | A pipe-tile game: water coverage weighted by each tile's grain as territory; sequences of pushes; the hole as a transporter | Sequences held 5 of 5 seeds; a loss taken to reverse a pinned grain and won back; the hole shifted and used; play / step-through app |
 

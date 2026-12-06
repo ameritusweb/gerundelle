@@ -94,11 +94,39 @@ class GameWorld(WarpDuel):
                                                          and (move.from_square & 7) != (move.to_square & 7))
         return capture or bool(move.promotion) or after.is_in_check(after.turn)
 
+    MATE_SEARCH_MOVES = 3   # (after the check: a forced mate within 3 more of the mind's moves — the tool's 4, counting the check)
+
+    def searched_mate(self, board):
+        """The seat's forced mate on `board` (the opponent to move, after the seat's move) by plans.mate_first, the tool's AND-OR search
+        over the real rules: every reply of theirs leaves a mate within MATE_SEARCH_MOVES. -> in how many of the seat's moves, counting
+        the one just made, or None (the user, 2026-11-25, "sure": 40...Qg3+, mate in 4, Stockfish blind to it below depth 24)."""
+        import plans
+        me = bool(self.me)
+        memo = self._plan_memo
+        key = ("searched_mate", board.zobrist_hash(), me)
+        if key in memo:
+            return memo[key]
+        rb, replies = plans.moves(board, not me, memo)
+        out = None
+        if replies:
+            worst = 0
+            for r in replies:
+                found = plans.mate_first(plans._after(rb, r), me, self.MATE_SEARCH_MOVES, memo)
+                if found is None:
+                    worst = None
+                    break
+                worst = max(worst, found[1])
+            out = None if worst is None else worst + 1
+        memo[key] = out
+        return out
+
     def read_mate(self, board):
         """-> ("new" | "known", key, X) if the seat's colour has a forced mate from this position (Stockfish, mate_oracle), else None.
         New: a distinct position this world hasn't reached with a forced mate before (forced_mate_seen, over the world's whole lifetime)."""
         import mate_oracle
         x = mate_oracle.forced_mate(board.to_fen(), self.me)
+        if not x and getattr(self, "mate_search_read", False):   # (and the mind's own minimax where Stockfish's fixed depth sees none:
+            x = self.searched_mate(board)                         #  the world reading its own physics, mate_search_read; 2026-11-25)
         if not x:
             return None
         key = self._rep_key(board)

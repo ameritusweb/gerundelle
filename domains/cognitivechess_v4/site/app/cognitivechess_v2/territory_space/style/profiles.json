@@ -1,0 +1,421 @@
+{
+ "carlsen": {
+  "name": "carlsen",
+  "expert": "Magnus Carlsen",
+  "temperament": "accepting_patient",
+  "distinct": false,
+  "not_separable_from": [
+   "fischer",
+   "grischuk",
+   "kasparov",
+   "kramnik",
+   "nakamura",
+   "nepomniachtchi"
+  ],
+  "foundations": [
+   "material_level"
+  ],
+  "center": {
+   "queen_flank_theirs": 0.624,
+   "king_flank_own": 0.301
+  },
+  "place_core": true,
+  "weights": {
+   "king_zone": 0.655,
+   "development": 1.923,
+   "castling": 1.722
+  },
+  "conversion": "v2"
+ },
+ "kasparov": {
+  "name": "kasparov",
+  "expert": "Garry Kasparov",
+  "temperament": "accepting_patient",
+  "distinct": true,
+  "not_separable_from": [],
+  "foundations": [
+   "king_safe",
+   "material_level"
+  ],
+  "center": {
+   "core": 0.902,
+   "ring": 0.496,
+   "queen_flank_theirs": 0.519
+  },
+  "place_core": true,
+  "weights": {
+   "king_zone": 0.511,
+   "development": 2.123,
+   "castling": 2.115
+  },
+  "conversion": "v2"
+ },
+ "anand": {
+  "name": "anand",
+  "expert": "Viswanathan Anand",
+  "temperament": "accepting_patient",
+  "distinct": false,
+  "not_separable_from": [
+   "carlsen",
+   "kramnik",
+   "nepomniachtchi",
+   "seirawan"
+  ],
+  "foundations": [
+   "developed",
+   "material_level"
+  ],
+  "center": {
+   "ring": 0.779,
+   "queen_flank_theirs": 0.887,
+   "king_flank_theirs": 0.862,
+   "middle_theirs": 0.853
+  },
+  "place_core": true,
+  "weights": {
+   "king_zone": 0.38,
+   "development": 1.576,
+   "castling": 1.549
+  },
+  "conversion": "v2"
+ },
+ "karpov": {
+  "name": "karpov",
+  "expert": "Anatoly Karpov",
+  "temperament": "accepting_patient",
+  "distinct": false,
+  "not_separable_from": [
+   "kramnik"
+  ],
+  "foundations": [
+   "material_level"
+  ],
+  "center": {
+   "ring": 0.627,
+   "queen_flank_theirs": 0.605
+  },
+  "place_core": false,
+  "weights": {
+   "king_zone": 0.632,
+   "development": 1.788,
+   "castling": 1.416
+  },
+  "conversion": "v2"
+ },
+ "kramnik": {
+  "name": "kramnik",
+  "expert": "Vladimir Kramnik",
+  "temperament": "accepting_patient",
+  "distinct": false,
+  "not_separable_from": [
+   "aronian",
+   "kasparov"
+  ],
+  "foundations": [
+   "king_safe",
+   "material_level"
+  ],
+  "center": {
+   "core": 1.515,
+   "king_flank_own": 0.302
+  },
+  "place_core": true,
+  "weights": {
+   "king_zone": 0.601,
+   "development": 1.962,
+   "castling": 1.75
+  },
+  "conversion": "v2"
+ },
+ "nepomniachtchi": {
+  "name": "nepomniachtchi",
+  "expert": "Ian Nepomniachtchi",
+  "temperament": "accepting_patient",
+  "distinct": true,
+  "not_separable_from": [],
+  "foundations": [
+   "material_level"
+  ],
+  "center": {
+   "core": 1.181
+  },
+  "place_core": true,
+  "weights": {
+   "king_zone": 0.507,
+   "development": 1.85,
+   "castling": 1.562
+  },
+  "conversion": "v2"
+ },
+ "khalifman": {
+  "name": "khalifman",
+  "expert": "Alexander Khalifman",
+  "temperament": "accepting_patient",
+  "distinct": false,
+  "not_separable_from": [
+   "anand",
+   "carlsen",
+   "fischer",
+   "kasparov",
+   "kramnik",
+   "nakamura",
+   "nepomniachtchi",
+   "seirawan"
+  ],
+  "foundations": [],
+  "center": {
+   "core": 1.583,
+   "ring": 0.87,
+   "queen_flank_theirs": 0.839,
+   "king_flank_theirs": 1.224,
+   "middle_theirs": 1.023
+  },
+  "place_core": true,
+  "weights": {
+   "king_zone": 0.504,
+   "development": 2.077,
+   "castling": 2.128
+  },
+  "conversion": "v2"
+ },
+ "seirawan": {
+  "name": "seirawan",
+  "expert": "Yasser Seirawan",
+  "temperament": "accepting_patient",
+  "distinct": true,
+  "not_separable_from": [],
+  "foundations": [
+   "developed",
+   "material_level"
+  ],
+  "center": {
+   "queen_flank_theirs": 1.252,
+   "king_flank_own": 0.373,
+   "king_flank_theirs": 0.804
+  },
+  "place_core": true,
+  "weights": {
+   "king_zone": 0.466,
+   "development": 2.124,
+   "castling": 1.719
+  },
+  "conversion": "v2"
+ },
+ "fischer": {
+  "name": "fischer",
+  "expert": "Bobby Fischer",
+  "temperament": "accepting_patient",
+  "distinct": false,
+  "not_separable_from": [
+   "carlsen",
+   "kasparov",
+   "khalifman",
+   "kramnik",
+   "nepomniachtchi",
+   "seirawan"
+  ],
+  "foundations": [
+   "developed",
+   "material_level"
+  ],
+  "center": {
+   "core": 1.045,
+   "ring": 0.36
+  },
+  "place_core": true,
+  "weights": {
+   "king_zone": 0.552,
+   "development": 2.073,
+   "castling": 1.711
+  },
+  "conversion": "v2"
+ },
+ "nakamura": {
+  "name": "nakamura",
+  "expert": "Hikaru Nakamura",
+  "temperament": "accepting_patient",
+  "distinct": true,
+  "not_separable_from": [],
+  "foundations": [
+   "king_safe",
+   "material_level"
+  ],
+  "center": {
+   "ring": 0.337,
+   "queen_flank_theirs": 0.793,
+   "king_flank_own": 0.377
+  },
+  "place_core": true,
+  "weights": {
+   "king_zone": 0.491,
+   "development": 1.855,
+   "castling": 1.264
+  },
+  "conversion": "v2"
+ },
+ "aronian": {
+  "name": "aronian",
+  "expert": "Levon Aronian",
+  "temperament": "accepting_patient",
+  "distinct": true,
+  "not_separable_from": [],
+  "foundations": [
+   "king_safe",
+   "material_level"
+  ],
+  "center": {
+   "ring": 0.688,
+   "queen_flank_theirs": 1.352,
+   "king_flank_theirs": 1.0
+  },
+  "place_core": false,
+  "weights": {
+   "king_zone": 0.612,
+   "development": 1.55,
+   "castling": 1.481
+  },
+  "conversion": "v2"
+ },
+ "ivanchuk": {
+  "name": "ivanchuk",
+  "expert": "Vassily Ivanchuk",
+  "temperament": "accepting_patient",
+  "distinct": true,
+  "not_separable_from": [],
+  "foundations": [
+   "material_level"
+  ],
+  "center": {
+   "core": 2.537,
+   "ring": 0.602,
+   "queen_flank_theirs": 0.82,
+   "king_flank_theirs": 0.813
+  },
+  "place_core": true,
+  "weights": {
+   "king_zone": 0.5,
+   "development": 1.92,
+   "castling": 1.674
+  },
+  "conversion": "v2"
+ },
+ "topalov": {
+  "name": "topalov",
+  "expert": "Veselin Topalov",
+  "temperament": "accepting_patient",
+  "distinct": true,
+  "not_separable_from": [],
+  "foundations": [
+   "king_safe",
+   "material_level"
+  ],
+  "center": {},
+  "place_core": true,
+  "weights": {
+   "king_zone": 0.54,
+   "development": 1.37,
+   "castling": 1.487
+  },
+  "conversion": "v2"
+ },
+ "vachier": {
+  "name": "vachier",
+  "expert": "Maxime Vachier-Lagrave",
+  "temperament": "accepting_patient",
+  "distinct": true,
+  "not_separable_from": [],
+  "foundations": [
+   "developed",
+   "material_level"
+  ],
+  "center": {
+   "core": 0.723,
+   "ring": 0.338,
+   "queen_flank_theirs": 0.776,
+   "king_flank_theirs": 1.161
+  },
+  "place_core": true,
+  "weights": {
+   "king_zone": 0.677,
+   "development": 1.873,
+   "castling": 1.597
+  },
+  "conversion": "v2"
+ },
+ "grischuk": {
+  "name": "grischuk",
+  "expert": "Alexander Grischuk",
+  "temperament": "accepting_patient",
+  "distinct": false,
+  "not_separable_from": [
+   "aronian",
+   "carlsen",
+   "kramnik",
+   "nepomniachtchi",
+   "seirawan"
+  ],
+  "foundations": [
+   "material_level"
+  ],
+  "center": {
+   "ring": 0.393,
+   "queen_flank_theirs": 0.918,
+   "king_flank_theirs": 0.811,
+   "middle_own": 0.206
+  },
+  "place_core": true,
+  "weights": {
+   "king_zone": 0.492,
+   "development": 1.572,
+   "castling": 1.444
+  },
+  "conversion": "v2"
+ },
+ "gelfand": {
+  "name": "gelfand",
+  "expert": "Boris Gelfand",
+  "temperament": "accepting_patient",
+  "distinct": true,
+  "not_separable_from": [],
+  "foundations": [
+   "developed",
+   "material_level"
+  ],
+  "center": {
+   "ring": 0.326,
+   "queen_flank_theirs": 0.754,
+   "king_flank_own": 0.311,
+   "king_flank_theirs": 1.11
+  },
+  "place_core": false,
+  "weights": {
+   "king_zone": 0.416,
+   "development": 1.994,
+   "castling": 1.73
+  },
+  "conversion": "v2"
+ },
+ "nepomniachtchi_original": {
+  "name": "nepomniachtchi_original",
+  "expert": "Ian Nepomniachtchi (v1 conversion)",
+  "temperament": "accepting_patient",
+  "distinct": true,
+  "not_separable_from": [],
+  "foundations": [
+   "material_level"
+  ],
+  "center": {
+   "core": 2.71
+  },
+  "place_core": true,
+  "weights": {
+   "king_zone": 1.54,
+   "development": 5.18,
+   "mobility": 0.33,
+   "open_files": 0.98,
+   "passed_pawns": 1.57,
+   "king_attack": 0.15
+  },
+  "conversion": "v1"
+ }
+}

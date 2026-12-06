@@ -205,6 +205,14 @@ class WarpBoard:
     def press_map(self, colour, need_kings=True):
         return self._rb.press_map(colour, need_kings)
 
+    if hasattr(_cb.ChessBoard, "leads_on"):   # (a Rust board built with it: plans.leads on one square)
+        def leads_on(self, sq, them, me, no_king=False):
+            return self._rb.leads_on(sq, them, me, no_king)
+
+    if hasattr(_cb.ChessBoard, "squares_of"):   # (a Rust board built with it: plans.pieces_of, 2026-11-25)
+        def squares_of(self, colour):
+            return self._rb.squares_of(bool(colour))
+
     def reach(self, me):
         return self._rb.reach(me)
 

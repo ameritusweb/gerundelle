@@ -22,7 +22,17 @@ WHITE, BLACK = True, False
 NAME = {WHITE: "White", BLACK: "Black"}
 
 
-def configure(agent, profile=None):
+def load_territory(name):
+    """A territory profile by expert's name (territory_space/style/profiles.json), or None."""
+    import json
+    from pathlib import Path
+    if not name:
+        return None
+    path = Path(__file__).parent / "territory_space" / "style" / "profiles.json"
+    return json.loads(path.read_text())[name]
+
+
+def configure(agent, profile=None, territory=None):
     """v2's dreaming (rung4p --dreams: want-dreams on the quiet register) and a temperament profile's Params."""
     p = agent.mind.p
     p.dream_when_stuck = False
@@ -44,18 +54,22 @@ def configure(agent, profile=None):
         agent.world.covers_read = True
     for k, v in (profile or {}).items():
         setattr(p, k, v)
+    if getattr(agent, "world", None) is not None:   # the territory profile (an expert's, territory_space/style/profiles.json), its
+        agent.world.territory_profile = territory    # strategic territory read from here on (strategic.py)
+        agent.world.shown = agent.world.read()
 
 
-def new_mind(colour, profile=None, seed=0, half_moves=300):
-    """A fresh mind on its own seat, from the start."""
+def new_mind(colour, profile=None, seed=0, half_moves=300, territory=None):
+    """A fresh mind on its own seat, from the start; `territory`, its territory profile (a dict, or an expert's name)."""
     w, a = rung4p.build(seed, None, dreams=True, half_moves=half_moves, me=colour)
-    configure(a, profile)
+    configure(a, profile, load_territory(territory) if isinstance(territory, str) else territory)
     return a, w
 
 
 LIFELONG = ("games", "episodes", "forced_mate_log", "forced_mate_seen")   # (the world's records a mind keeps across games: its won games
 #   and forced mates are read into its territory by count, plansworld.give's _wins_read and _mates_read)
-CARRIED = ("RESIGN_AFTER_NEW_MATES", "seed")   # (the league's settings on a seat)
+CARRIED = ("RESIGN_AFTER_NEW_MATES", "seed", "territory_profile", "covers_read")   # (the league's settings on a seat; the territory
+#   profile and coverage too: first only the first two, and a league mind set on a fresh seat lost its expert's profile, 2026-11-19)
 
 
 def fresh_seat(agent, side, old=None, half_moves=None):

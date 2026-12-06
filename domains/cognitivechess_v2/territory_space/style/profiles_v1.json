@@ -1,0 +1,430 @@
+{
+ "carlsen": {
+  "name": "carlsen",
+  "expert": "Magnus Carlsen",
+  "temperament": "accepting_patient",
+  "distinct": false,
+  "not_separable_from": [
+   "fischer",
+   "grischuk",
+   "kasparov",
+   "kramnik",
+   "nakamura",
+   "nepomniachtchi"
+  ],
+  "foundations": [
+   "material_level"
+  ],
+  "center": {
+   "queen_flank_theirs": 1.76,
+   "king_flank_own": 1.45
+  },
+  "place_core": true,
+  "weights": {
+   "king_zone": 1.71,
+   "development": 4.77,
+   "mobility": 0.3,
+   "open_files": 0.98,
+   "passed_pawns": 1.79,
+   "king_attack": 0.16
+  }
+ },
+ "kasparov": {
+  "name": "kasparov",
+  "expert": "Garry Kasparov",
+  "temperament": "accepting_patient",
+  "distinct": true,
+  "not_separable_from": [],
+  "foundations": [
+   "king_safe",
+   "material_level"
+  ],
+  "center": {
+   "core": 2.07,
+   "ring": 1.62,
+   "queen_flank_theirs": 1.62
+  },
+  "place_core": true,
+  "weights": {
+   "king_zone": 1.89,
+   "development": 7.84,
+   "mobility": 0.4,
+   "open_files": 1.47,
+   "passed_pawns": 1.71,
+   "king_attack": 0.32
+  }
+ },
+ "anand": {
+  "name": "anand",
+  "expert": "Viswanathan Anand",
+  "temperament": "accepting_patient",
+  "distinct": false,
+  "not_separable_from": [
+   "carlsen",
+   "kramnik",
+   "nepomniachtchi",
+   "seirawan"
+  ],
+  "foundations": [
+   "developed",
+   "material_level"
+  ],
+  "center": {
+   "ring": 2.08,
+   "queen_flank_theirs": 2.18,
+   "king_flank_theirs": 1.88,
+   "middle_theirs": 1.89
+  },
+  "place_core": true,
+  "weights": {
+   "king_zone": 1.0,
+   "development": 4.11,
+   "mobility": 0.29,
+   "open_files": 0.89,
+   "passed_pawns": 1.14,
+   "king_attack": 0.17
+  }
+ },
+ "karpov": {
+  "name": "karpov",
+  "expert": "Anatoly Karpov",
+  "temperament": "accepting_patient",
+  "distinct": false,
+  "not_separable_from": [
+   "kramnik"
+  ],
+  "foundations": [
+   "material_level"
+  ],
+  "center": {
+   "ring": 1.82,
+   "queen_flank_theirs": 1.76
+  },
+  "place_core": false,
+  "weights": {
+   "king_zone": 2.1,
+   "development": 5.33,
+   "mobility": 0.33,
+   "open_files": 1.09,
+   "passed_pawns": 2.25,
+   "king_attack": 0.12
+  }
+ },
+ "kramnik": {
+  "name": "kramnik",
+  "expert": "Vladimir Kramnik",
+  "temperament": "accepting_patient",
+  "distinct": false,
+  "not_separable_from": [
+   "aronian",
+   "kasparov"
+  ],
+  "foundations": [
+   "king_safe",
+   "material_level"
+  ],
+  "center": {
+   "core": 2.82,
+   "king_flank_own": 1.45
+  },
+  "place_core": true,
+  "weights": {
+   "king_zone": 1.56,
+   "development": 4.81,
+   "mobility": 0.26,
+   "open_files": 0.89,
+   "passed_pawns": 1.35,
+   "king_attack": 0.08
+  }
+ },
+ "nepomniachtchi": {
+  "name": "nepomniachtchi",
+  "expert": "Ian Nepomniachtchi",
+  "temperament": "accepting_patient",
+  "distinct": true,
+  "not_separable_from": [],
+  "foundations": [
+   "material_level"
+  ],
+  "center": {
+   "core": 2.71
+  },
+  "place_core": true,
+  "weights": {
+   "king_zone": 1.54,
+   "development": 5.18,
+   "mobility": 0.33,
+   "open_files": 0.98,
+   "passed_pawns": 1.57,
+   "king_attack": 0.15
+  }
+ },
+ "khalifman": {
+  "name": "khalifman",
+  "expert": "Alexander Khalifman",
+  "temperament": "accepting_patient",
+  "distinct": false,
+  "not_separable_from": [
+   "anand",
+   "carlsen",
+   "fischer",
+   "kasparov",
+   "kramnik",
+   "nakamura",
+   "nepomniachtchi",
+   "seirawan"
+  ],
+  "foundations": [],
+  "center": {
+   "core": 2.98,
+   "ring": 2.14,
+   "queen_flank_theirs": 2.06,
+   "king_flank_theirs": 2.19,
+   "middle_theirs": 2.01
+  },
+  "place_core": true,
+  "weights": {
+   "king_zone": 1.53,
+   "development": 6.4,
+   "mobility": 0.32,
+   "open_files": 1.17,
+   "passed_pawns": 1.53,
+   "king_attack": 0.16
+  }
+ },
+ "seirawan": {
+  "name": "seirawan",
+  "expert": "Yasser Seirawan",
+  "temperament": "accepting_patient",
+  "distinct": true,
+  "not_separable_from": [],
+  "foundations": [
+   "developed",
+   "material_level"
+  ],
+  "center": {
+   "queen_flank_theirs": 2.45,
+   "king_flank_own": 1.53,
+   "king_flank_theirs": 1.72
+  },
+  "place_core": true,
+  "weights": {
+   "king_zone": 1.69,
+   "development": 6.96,
+   "mobility": 0.36,
+   "open_files": 1.43,
+   "passed_pawns": 1.86,
+   "king_attack": 0.13
+  }
+ },
+ "fischer": {
+  "name": "fischer",
+  "expert": "Bobby Fischer",
+  "temperament": "accepting_patient",
+  "distinct": false,
+  "not_separable_from": [
+   "carlsen",
+   "kasparov",
+   "khalifman",
+   "kramnik",
+   "nepomniachtchi",
+   "seirawan"
+  ],
+  "foundations": [
+   "developed",
+   "material_level"
+  ],
+  "center": {
+   "core": 2.2,
+   "ring": 1.44
+  },
+  "place_core": true,
+  "weights": {
+   "king_zone": 1.68,
+   "development": 5.75,
+   "mobility": 0.31,
+   "open_files": 0.83,
+   "passed_pawns": 2.01,
+   "king_attack": 0.12
+  }
+ },
+ "nakamura": {
+  "name": "nakamura",
+  "expert": "Hikaru Nakamura",
+  "temperament": "accepting_patient",
+  "distinct": true,
+  "not_separable_from": [],
+  "foundations": [
+   "king_safe",
+   "material_level"
+  ],
+  "center": {
+   "ring": 1.48,
+   "queen_flank_theirs": 2.09,
+   "king_flank_own": 1.63
+  },
+  "place_core": true,
+  "weights": {
+   "king_zone": 1.33,
+   "development": 4.21,
+   "mobility": 0.26,
+   "open_files": 0.72,
+   "passed_pawns": 1.18,
+   "king_attack": 0.13
+  }
+ },
+ "aronian": {
+  "name": "aronian",
+  "expert": "Levon Aronian",
+  "temperament": "accepting_patient",
+  "distinct": true,
+  "not_separable_from": [],
+  "foundations": [
+   "king_safe",
+   "material_level"
+  ],
+  "center": {
+   "ring": 1.61,
+   "queen_flank_theirs": 2.15,
+   "king_flank_theirs": 1.65
+  },
+  "place_core": false,
+  "weights": {
+   "king_zone": 1.41,
+   "development": 3.5,
+   "mobility": 0.21,
+   "open_files": 0.93,
+   "passed_pawns": 1.4,
+   "king_attack": 0.13
+  }
+ },
+ "ivanchuk": {
+  "name": "ivanchuk",
+  "expert": "Vassily Ivanchuk",
+  "temperament": "accepting_patient",
+  "distinct": true,
+  "not_separable_from": [],
+  "foundations": [
+   "material_level"
+  ],
+  "center": {
+   "core": 4.0,
+   "ring": 1.75,
+   "queen_flank_theirs": 1.98,
+   "king_flank_theirs": 1.75
+  },
+  "place_core": true,
+  "weights": {
+   "king_zone": 1.49,
+   "development": 5.37,
+   "mobility": 0.31,
+   "open_files": 1.14,
+   "passed_pawns": 1.44,
+   "king_attack": 0.02
+  }
+ },
+ "topalov": {
+  "name": "topalov",
+  "expert": "Veselin Topalov",
+  "temperament": "accepting_patient",
+  "distinct": true,
+  "not_separable_from": [],
+  "foundations": [
+   "king_safe",
+   "material_level"
+  ],
+  "center": {},
+  "place_core": true,
+  "weights": {
+   "king_zone": 1.95,
+   "development": 5.16,
+   "mobility": 0.39,
+   "open_files": 1.0,
+   "passed_pawns": 2.03,
+   "king_attack": 0.17
+  }
+ },
+ "vachier": {
+  "name": "vachier",
+  "expert": "Maxime Vachier-Lagrave",
+  "temperament": "accepting_patient",
+  "distinct": true,
+  "not_separable_from": [],
+  "foundations": [
+   "developed",
+   "material_level"
+  ],
+  "center": {
+   "core": 2.0,
+   "ring": 1.49,
+   "queen_flank_theirs": 2.09,
+   "king_flank_theirs": 2.25
+  },
+  "place_core": true,
+  "weights": {
+   "king_zone": 1.71,
+   "development": 4.39,
+   "mobility": 0.24,
+   "open_files": 1.5,
+   "passed_pawns": 0.92,
+   "king_attack": 0.12
+  }
+ },
+ "grischuk": {
+  "name": "grischuk",
+  "expert": "Alexander Grischuk",
+  "temperament": "accepting_patient",
+  "distinct": false,
+  "not_separable_from": [
+   "aronian",
+   "carlsen",
+   "kramnik",
+   "nepomniachtchi",
+   "seirawan"
+  ],
+  "foundations": [
+   "material_level"
+  ],
+  "center": {
+   "ring": 1.62,
+   "queen_flank_theirs": 2.38,
+   "king_flank_theirs": 1.94,
+   "middle_own": 1.42
+  },
+  "place_core": true,
+  "weights": {
+   "king_zone": 1.3,
+   "development": 3.97,
+   "mobility": 0.28,
+   "open_files": 0.75,
+   "passed_pawns": 1.53,
+   "king_attack": 0.04
+  }
+ },
+ "gelfand": {
+  "name": "gelfand",
+  "expert": "Boris Gelfand",
+  "temperament": "accepting_patient",
+  "distinct": true,
+  "not_separable_from": [],
+  "foundations": [
+   "developed",
+   "material_level"
+  ],
+  "center": {
+   "ring": 1.5,
+   "queen_flank_theirs": 2.11,
+   "king_flank_own": 1.56,
+   "king_flank_theirs": 2.26
+  },
+  "place_core": false,
+  "weights": {
+   "king_zone": 1.67,
+   "development": 7.48,
+   "mobility": 0.47,
+   "open_files": 1.77,
+   "passed_pawns": 1.95,
+   "king_attack": 0.02
+  }
+ }
+}

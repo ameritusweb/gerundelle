@@ -1,3 +1,4 @@
+import os
 """Full games of Warp chess with the opponent's plans as the mind's territory (PLAN.md step 4; the user, 2026-11-13: "Plans on the game
 world"). GameWorld (rung 4: the rulebook's start, Black a second player, turns, the other side's news) with PlansWorld's plan objects,
 three-level territory, plan predictions and read-held plans (plansworld.py). The mind plays White.
@@ -48,4 +49,30 @@ class PlansGame(PlansWorld, GameWorld):
     def push_predictions(self):
         if self.actor != self.me_name:   # (only the seat's mind's moves are predicted; the other side's are its own)
             return []
-        return PlansWorld.push_predictions(self)
+        if os.environ.get("PP_MEMO", "1") == "0":   # (PP_MEMO=0: every call computed, as before 2026-12-03)
+            return PlansWorld.push_predictions(self)
+        # Memoized per position as the world shows it (territorialchess, 2026-12-03; rung4p's CACHES had reserved `_pp_memo` and nothing
+        # used it): the mind takes several slices a decision and asked for the predictions on each, ~0.36 s a call, the position unchanged.
+        # The key is everything the predictions read that can change between slices in one position: the board, the actor, the whole
+        # shown state (readings land a slice after a move), the cover sets, the advice and the families pushed down, the repetition moves.
+        # What a call writes on the world besides its answer is kept with it and put back on a hit (the priced threats and the structure
+        # predictions, read by effects_after after calling this). Checked identical (moves and every slice's effects) on territorialchess's
+        # smoke, PP_MEMO=0 against 1.
+        key = (self.board.zobrist_hash(), self.actor, tuple(sorted(self.shown.items())), len(self.__dict__.get("_cover_sets", {})),
+               tuple(sorted((self.advice_territory or {}).items())), tuple(sorted(self.territory_off or ())),
+               tuple(sorted((self.__dict__.get("_repetition_moves") or {}).items())))
+        memo = self.__dict__.get("_pp_memo")
+        side = ("_tap_emitted", "_plan_price", "_struct_pred", "_struct_pred_counts")
+        stats = self.__dict__.setdefault("_pp_stats", [0, 0, 0.0])   # (hits, misses, seconds computing: for traces)
+        if memo is not None and memo[0] == key:
+            stats[0] += 1
+            for k_, v_ in memo[2].items():
+                self.__dict__[k_] = dict(v_)
+            return list(memo[1])
+        import time as _time
+        t0_ = _time.time()
+        out = PlansWorld.push_predictions(self)
+        stats[1] += 1
+        stats[2] += _time.time() - t0_
+        self.__dict__["_pp_memo"] = (key, list(out), {k_: dict(self.__dict__[k_]) for k_ in side if isinstance(self.__dict__.get(k_), dict)})
+        return out

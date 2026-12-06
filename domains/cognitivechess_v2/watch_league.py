@@ -18,8 +18,7 @@ import tkinter as tk
 from tkinter import ttk
 
 FOLDER = sys.argv[1] if len(sys.argv) > 1 else __import__("paths").domain('cognitivechess_v2', 'league')
-from league import PROFILES   # (the league's own list: 12 since accepting_patient)
-NAMES = list(PROFILES)
+from league import NAMES   # (the league's own list: the experts' territory profiles)
 SUBROUNDS_PER_ROUND = len(NAMES) - 1
 AUTO_MS = 10000
 

@@ -1,0 +1,17 @@
+[package]
+name = "mind_tick"
+version = "0.1.0"
+edition = "2021"
+description = "PORT.md option A: the Gerundelle tick in Rust, rung by rung (R1: the tournament, Mind.levels_of), each checked identical to the Python"
+
+[lib]
+name = "mind_tick"
+crate-type = ["cdylib"]
+
+[dependencies]
+pyo3 = { version = "0.22", features = ["extension-module"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1

@@ -24,6 +24,7 @@ import multiprocessing as mp
 import os
 import sys
 import time
+from pathlib import Path
 
 HERE = __import__("paths").domain('cognitivechess_v2')
 DIR = f"{HERE}/league"
@@ -48,10 +49,27 @@ PROFILES = {   # go/league.py's
     "accepting": dict(acceptance=3),
     "grieving": dict(acceptance=12),
     "accepting_patient": dict(acceptance=3, patience=6),   # (the user, 2026-11-17: "a temperament that is both 'accepting' AND 'patient'")
+    "territorial": dict(w_pred=0.4),   # (only the territorial shift: the user, 2026-11-24, "yes" — accepting and patient apart, in
+    #   accepting_patient_territorial)   # (the user, 2026-11-24, "Does it need a new 'territorial' temperament?",
+    #   "do it": accepting_patient weighing what it owns over what it could still learn — w_pred 0.5 -> 0.4, the smallest shift that played
+    #   game 2's 13...e6, felt +11, over 13...d6, felt +7, chosen for its fresher commitments' forward term)
+    "accepting_patient_territorial": dict(acceptance=3, patience=6, w_pred=0.4),   # (the user, 2026-11-24, "can you make
+    #   'accepting_patient_territorial'?": accepting and patient, and territorial — w_pred 0.4, as "territorial")
     "scientific": dict(experimentation=3),   # (the user, 2026-11-17: "another temperament similar to experimentation or scientific
     #   curiosity"): goes on experimenting through up to 3 regions at stake; the others yield at any (chessduel.configure: 0)
 }
-NAMES = list(PROFILES)
+TEMPERAMENT = PROFILES["accepting_patient"]   # every league mind's (the user, 2026-11-18: "I would use the accepting_patient temperament
+#   for each one"): the profiles differ in territory only
+
+
+def expert_names():
+    """The league's profiles: the experts' territory profiles (territory_space/style/profiles.json; the user, 2026-11-18: "up to 16
+    territorial combination profiles to use for a league; based on the analysis of the experts")."""
+    p = Path(HERE) / "territory_space" / "style" / "profiles.json"
+    return list(json.loads(p.read_text())) if p.exists() else []
+
+
+NAMES = expert_names()
 COLOURS = (("white", True), ("black", False))
 
 
@@ -77,14 +95,14 @@ def create(folder, half_moves, source=None):
     import rung4p
     from chessduel import configure, new_mind
     os.makedirs(f"{folder}/minds", exist_ok=True)
-    todo = [(i, j, name, over, colour, side) for i, (name, over) in enumerate(PROFILES.items()) for j, (colour, side) in enumerate(COLOURS)
+    todo = [(i, j, name, TEMPERAMENT, colour, side) for i, name in enumerate(NAMES) for j, (colour, side) in enumerate(COLOURS)
             if not os.path.exists(path(name, colour, folder))]
     if not todo:
         return
-    if source is None:
+    if source is None:   # each mind: the accepting_patient temperament and the expert's territory profile
         for i, j, name, over, colour, side in todo:
-            agent, world = new_mind(side, over, seed=2 * i + j, half_moves=half_moves)
-            rung4p.save_run(path(name, colour, folder), agent, world, None, {"profile": name, "colour": colour})
+            agent, world = new_mind(side, over, seed=2 * i + j, half_moves=half_moves, territory=name)
+            rung4p.save_run(path(name, colour, folder), agent, world, None, {"profile": name, "colour": colour, "territory": name})
         return
     for colour, side in COLOURS:   # (loaded once per colour: each copy is saved before the next profile's Params are set)
         mine = [t for t in todo if t[5] == side]
@@ -96,7 +114,8 @@ def create(folder, half_moves, source=None):
         for i, j, name, over, colour_, side_ in mine:
             for k, v in base.items():
                 setattr(agent.mind.p, k, v)
-            configure(agent, over)
+            from chessduel import load_territory
+            configure(agent, over, load_territory(name))
             w.seed = 2 * i + j
             rung4p.save_run(path(name, colour, folder), agent, w, None, {"profile": name, "colour": colour, "from": source})
             print(f"   {name} {colour}: from {source}", flush=True)

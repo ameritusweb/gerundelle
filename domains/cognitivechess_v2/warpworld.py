@@ -34,6 +34,7 @@ class WarpWorld:
     still = True    # nothing moves between the mind's pushes unless it acts
     gamma = 0.7
     horizon = 2     # the move's slice, and the slice its consequences land in
+    holds_read = False   # (a piece's "holds": what it alone guards among its own pieces under pressure — unique at the other polarity)
 
     def __init__(self, fen, seed=0, name="warp", moves=1, forces=False, reply=None):
         """forces: read each piece's doing off the forces, and pressure on the files (rung 1b). Off, rungs 0 and 1 as they ran."""
@@ -104,6 +105,7 @@ class WarpWorld:
             out[f"{o}_bearing"] = "free" if not on_it else "pressed" if guarded else "hanging"
             hits = any(sq in sources and self.board.pieces[target] and self.board.colors[target] != mine for target, sources in press[mine].items())
             out[f"{o}_exerting"] = "pressing" if hits else "idle"
+        cb_ = None   # (a plain board for the holds reading, built once a read)
         for o, sq in self.where.items():   # what a piece alone presses: uniqueness, a form of ownership; a capture owns for good
             if sq is None:
                 continue
@@ -111,6 +113,14 @@ class WarpWorld:
             side = press[colour]
             mine = [t for t, sources in side.items() if sq in sources and self.board.pieces[t] and self.board.colors[t] != colour]
             out[f"{o}_unique"] = "owns" if self.captured_by.get(o) else ("alone" if any(len(side[t]) == 1 for t in mine) else "shared") if mine else "none"
+            if getattr(self, "holds_read", False):   # (the same reading at the other polarity: what a piece alone guards among its own pieces
+                import chess as _ch                  #  under pressure — what rests on it; 11...Bc5: the a6 knight alone guarded c7 and was
+                if cb_ is None:                      #  read as pressing nothing, unique none. The guards read as attackers from its own
+                    cb_ = _ch.Board(self.board.to_fen())   # side: the pressure map comes from legal moves, which never land on an own piece)
+                guards_ = {t: set(cb_.attackers(bool(colour), t)) for t in range(64)
+                           if t != sq and self.board.pieces[t] and self.board.colors[t] == colour and t in press[not colour]}
+                held_ = [t for t, gs in guards_.items() if sq in gs]
+                out[f"{o}_holds"] = ("alone" if any(len(guards_[t]) == 1 for t in held_) else "shared") if held_ else "none"
         for f, name in enumerate("abcdefgh"):   # (one board: warpchess read each file on each of its two boards)
             squares = {sq for sq in range(TOTAL_SQUARES) if square_file(sq) == f}
             w, k = len(squares & set(white)) >= FILE_PRESSED, len(squares & set(black)) >= FILE_PRESSED

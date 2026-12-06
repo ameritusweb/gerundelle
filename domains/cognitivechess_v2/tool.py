@@ -21,7 +21,7 @@ The search (my readings, for the user to change):
 """
 import math
 
-import plans
+import plans  # noqa: E402
 
 WHITE, BLACK = True, False
 SLICE_POSITIONS = 2000   # positions searched per slice the mind waits (my number)
@@ -54,6 +54,8 @@ class Tool:
             answer = plans.plan_lines(board, plan, them, me, self.table)
         elif kind == "line":   # (PLAN.md step 4) after my move `plan` (here a move): each reply of theirs, my moves ending their plans
             answer = plans.lines(board, plan, them, me, self.table)
+        elif kind == "mate":   # (a forced mate of mine within `plan` of my moves: plans.mate_first, the tool's own search)
+            answer = plans.mate_first(plans.turned(board, me), me, plan, self.table)
         elif kind == "plan":
             answer = plans.still_plan(plan, plans.turned(board, them), them, me, self.table)
         else:
@@ -84,10 +86,58 @@ class MindTool:
             return None
         return f"plan_{parts[1]}_{parts[2]}", (parts[1], self.squares[parts[2]])
 
+    MATE_MOVES = 4   # (the mate question: a forced mate within 4 of the mind's moves; first 3, my number — the user, 2026-11-25, "yes":
+    #   40...Qg3+, mate in 4, found by plans.mate_first in 0.9 s, missed at 3)
+
+    def mate_concept(self, concept):
+        """A question about their plan to stop the mind's mate (plan_stopmate_<sq>_<doing>, or a commitment to it), answerable in the
+        endgame only (world.stopmate_tool; the user, 2026-11-24)."""
+        w = self.world
+        c = str(concept)
+        return (("plan_stopmate" in c or c.startswith("outcome_")) and getattr(w, "stopmate_tool", False)
+                and (w.in_endgame() or (getattr(w, "mate_tool_checks", False) and w.can_check())))   # (or whenever the mind can give check:
+        #   world.mate_tool_checks, the user, 2026-11-25 — at 40... White still had its queen and bishop, no endgame, and the tool unasked)
+
+    def ask_mate(self, concept):
+        """Can they be kept from stopping the mind's mate? The tool's own search (Tool.ask("mate"), plans.mate_first: an AND-OR search
+        over the real rules, MATE_MOVES deep): a move of the mind's after which every answer of theirs leaves a forced mate. Its answer:
+        that move, told as causing their plan to stop the mate ended (plan_stopmate_<their king's square>_none), and standing as a
+        prediction a slice after it, as a plan's answer is (plansworld.myplan_effects names it so). No value, no line beyond the move.
+        -> (told, slices)."""
+        from plansworld import seat
+        from rustboard import square_name
+        w = self.world
+        me = bool(seat(w)[0])
+        if w.board.turn != me:
+            return [], 1
+        found, slices = self.tool.ask(("mate", self.MATE_MOVES), w.board, me)
+        if found is None:
+            return [], slices
+        m, k = found
+        inv = next((i for i in w.invitations() if i[0] == w.label(m)), None)
+        if inv is None:
+            return [], slices
+        push = f"{inv[0]}_push:{inv[1]}_{inv[2]}"
+        ksq = next((q for q in range(64) if w.board.pieces[q] == 6 and bool(w.board.colors[q]) != me), None)
+        obj = f"plan_stopmate_{square_name(ksq)}" if ksq is not None else "plan_stopmate"
+        self.predicted.append((w.board.zobrist_hash(), (f"{obj}_none", 2, frozenset({("p0", "myplan"), ("line", "every")}),
+                                                        "plan_stopmate+0_none", (push,))))
+        self.__dict__.setdefault("mate_answers", []).append((w.moved, str(concept)[:60], w.label(m), k, slices))
+        tree = plans.mate_tree(w.board, me, self.MATE_MOVES, self.tool.table)   # (the whole line: a commitment follows it, no asking again)
+        self.mate_line = dict(tree=tree, k=k, at=w.board.zobrist_hash())
+        return [(push, "causes", f"{obj}_none")], slices
+
+    def line_here(self):
+        """The mating line the tool found, while the board is on it (the mind to move in a position of its tree), or None."""
+        line = self.__dict__.get("mate_line")
+        return line if line and self.world.board.zobrist_hash() in line["tree"] else None
+
     def can_answer(self, concept):
         """Only about a plan the world shows now (stoppable or unstoppable): first any plan concept, and the mind asked about plans that
         weren't plans (plan_outpost_Rc1_none), where any move trivially 'stops' one, and the told answers meant nothing. Or (PLAN.md
         step 4) about a move of the mind's on offer now: what follows it (lines)."""
+        if self.mate_concept(concept):   # (their plan to stop the mind's mate, in the endgame: ask_mate)
+            return True
         if self.move_of(concept) is not None:
             return True
         found = self.plan_of(concept)
@@ -151,6 +201,8 @@ class MindTool:
         self.predicted.append((w.board.zobrist_hash(), (effect, 3, forces, rel, (push1, push2))))
 
     def ask(self, concept):
+        if self.mate_concept(concept):
+            return self.ask_mate(concept)
         m1 = self.move_of(concept)
         if m1 is not None:
             return self.ask_line(concept, m1)

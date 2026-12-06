@@ -11,6 +11,8 @@ SIDES = {"White": WHITE, "Black": BLACK}
 
 
 class WarpDuel(WarpWorld):
+    news_by_change = __import__('os').environ.get('NEWS_BY_CHANGE', '1') == '1'   # (a move's doing read against the world's state, not the stale shown)
+
     def __init__(self, fen, seed=0, half_moves=4):
         super().__init__(fen, seed=seed, moves=half_moves, forces=True)
         self.objs.update({"standing_white": None, "standing_black": None})
@@ -81,6 +83,9 @@ class WarpDuel(WarpWorld):
         if inv is None:
             for o, (a, b) in self.pend[me].items():
                 self.shown[o] = b
+        held_ = ({o: b for side_ in self.pend.values() for o, (a_, b) in side_.items()} if inv is not None and self.news_by_change
+                 else {})   # (what is so now under news still pending: the world's state before this move, with shown)
+        mine_pending_ = dict(self.pend[me]) if held_ else {}   # (the mover's own news not yet shown, kept where this move leaves it)
         self.pend[me] = {}
         self.idle = 0 if inv is not None else self.idle + 1
         if inv is not None:
@@ -94,12 +99,25 @@ class WarpDuel(WarpWorld):
                 self.shown[mover] = after[mover]
             other = "Black" if me == "White" else "White"
             for o, st in after.items():   # the rest of what it did reaches the mover in its next slice, and every change reaches the other
+                if o in held_ and st == held_[o]:   # (news_by_change) not this move's doing: news pending from before it stands as it
+                    if o in mine_pending_:
+                        self.pend[me][o] = mine_pending_[o]
+                    continue                         # is, and whose doing it was (2026-11-28: ...Bd7's own development, its news still
+                    #   pending for Black when White castled, compared with the stale shown and read as White's doing; and White's copy as White's own)
                 if st != before.get(o):    # side as news in its next slice (first the other side's view was overwritten with no news: its
                     if o != mover:         # losses were never perceived as changes, and no lived concept could hold "moved, then was captured")
                         self.pend[me][o] = (before.get(o), st)
                         self.by_other[me].discard(o)
                     self.pend[other][o] = (before.get(o), st)
                     self.by_other[other].add(o)
+            if getattr(self, "pend_fresh", False):   # news still pending from the move before, made stale by this one, brought up to
+                for side in (me, other):              # date (or dropped, the change undone): 2026-11-22, 18. d4 read "their plan via g2"
+                    for o, (a, b) in list(self.pend[side].items()):   # ended, the news pending for White; ...Nc4 brought it back,
+                        if o in after and after[o] != b:              # equal to what was still shown, so no news was written, and the
+                            if a == after[o]:                          # stale "ended" reached White a slice later: the plan on its
+                                del self.pend[side][o]                 # queen held as gone while the board read it stoppable
+                            else:
+                                self.pend[side][o] = (a, after[o])
             for o, st in after.items():
                 if o not in self.pend[me] and o not in self.pend[other]:
                     self.shown[o] = st
